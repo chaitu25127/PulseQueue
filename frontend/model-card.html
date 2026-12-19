@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Model card for PulseQueue — urgency model, safety floors, LLM guardrails, retrieval, metrics, limitations. Research prototype, synthetic data only.">
+  <title>Model Card — PulseQueue (research prototype)</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f1b33'/%3E%3Cpath d='M4 17h6l2-5 4 10 3-7 2 2h7' fill='none' stroke='%233ddc97' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/model-card.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 40 40" width="36" height="36"><rect width="40" height="40" rx="11" fill="#16294d"/><path d="M5 21h8l2.6-6.5 5 14 3.6-9 2.4 3.5H35" fill="none" stroke="#3ddc97" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="brand-text">
+      <div class="brand-name">PulseQueue <span class="brand-tag">AI Triage Co-Pilot</span></div>
+      <div class="brand-sub">Model card · intended use, evaluation and limitations</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span class="pill pill-proto">RESEARCH PROTOTYPE</span>
+    <a class="btn btn-ghost btn-sm" href="/">← Back to triage board</a>
+    <a class="btn btn-ghost btn-sm" href="/api/model-card" target="_blank" rel="noopener">Raw JSON</a>
+  </div>
+</header>
+
+<div class="disclaimer-bar">
+  <strong>Research prototype — not a medical device and not clinically validated.</strong>
+  Synthetic data only. Nothing here diagnoses, prescribes or replaces clinician judgement.
+</div>
+
+<main class="mc-wrap">
+  <section class="mc-card mc-hero">
+    <h1>Model card — PulseQueue Urgency Model</h1>
+    <p class="lead" id="mc-lead">Loading runtime model card…</p>
+    <div class="pill-row" id="mc-version-pills"></div>
+  </section>
+
+  <div id="mc-load-error" class="mc-note danger hidden" role="alert"></div>
+
+  <section class="mc-card">
+    <h2>How a priority is produced</h2>
+    <p>The language model is deliberately kept out of the ranking path. Every score follows the same deterministic sequence inside a LangGraph pipeline:</p>
+    <div class="mc-steps">
+      <div class="mc-step"><b><span class="n">1</span>Validate intake</b>Plausibility checks reject impossible vitals before anything is stored. Missing values are accepted as missing and never imputed.</div>
+      <div class="mc-step"><b><span class="n">2</span>Structure text</b>Gemini extracts complaint category and red flags into a fixed schema. Local NLP cross-checks it and takes over if Gemini fails.</div>
+      <div class="mc-step"><b><span class="n">3</span>ML + rules score</b>A HistGradientBoosting model proposes a baseline class; cost-sensitive policy picks an urgency. Deterministic floors (NEWS2, qSOFA, red flags, critical vitals, missing core vitals, worsening trend) can only raise priority.</div>
+      <div class="mc-step"><b><span class="n">4</span>Explain + guardrail</b>A grounded template is always built first. Gemini may refine it; a guardrail rejects ungrounded numbers, citations, diagnoses or treatment claims. Staff override wins, with a mandatory reason in the hash-chained audit log.</div>
+    </div>
+  </section>
+
+  <div class="mc-grid">
+    <section class="mc-card">
+      <h2>Intended use</h2>
+      <ul id="mc-intended"></ul>
+    </section>
+    <section class="mc-card">
+      <h2>Not intended for</h2>
+      <ul id="mc-notfor"></ul>
+    </section>
+  </div>
+
+  <section class="mc-card">
+    <h2>Test metrics — synthetic holdout (n = 3,000)</h2>
+    <p>All labels are synthetic latent-severity labels with noise. Lower under-triage is bought with higher over-triage; raw accuracy is deliberately not the headline target.</p>
+    <div class="mc-table-wrap">
+      <table class="mc-table" id="mc-metrics">
+        <thead><tr><th>System</th><th>Accuracy</th><th>Under-triage</th><th>Severe under-triage</th><th>Over-triage</th><th>ECE (top label)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="mc-note warn" id="mc-calibration"></div>
+    <div class="mc-note" id="mc-policy"></div>
+  </section>
+
+  <section class="mc-card">
+    <h2>Missing-data stress test</h2>
+    <p>What happens when key vitals are absent? Under-triage rates on the same synthetic holdout after masking data at test time:</p>
+    <div class="mc-table-wrap">
+      <table class="mc-table" id="mc-stress">
+        <thead><tr><th>Stress condition</th><th>ML policy only</th><th>Full system (+ floors)</th><th>NEWS2-only baseline</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="mc-note">The safety floors are what keep under-triage low when SpO₂ or respiratory rate are missing — the ML model alone degrades gracefully, and the deterministic rules bound the harm.</div>
+  </section>
+
+  <section class="mc-card">
+    <h2>Deterministic safety floors</h2>
+    <p id="mc-rules-version"></p>
+    <div class="mc-floors" id="mc-floors"></div>
+    <div class="mc-note">Machine priority = min(ML policy level, strongest triggered floor). Floors only raise priority and never lower it. A worsening trend relative to the previous reading applies a floor of <code>max(1, previous machine priority − 1)</code>.</div>
+  </section>
+
+  <section class="mc-card">
+    <h2>Components &amp; versions</h2>
+    <div class="mc-grid-3" id="mc-components"></div>
+    <h3>Local complaint NLP (fallback / cross-check)</h3>
+    <div id="mc-nlp" class="mc-note"></div>
+  </section>
+
+  <section class="mc-card">
+    <h2>Known limitations</h2>
+    <ul id="mc-limits"></ul>
+  </section>
+
+  <section class="mc-card">
+    <h2>Runtime snapshot</h2>
+    <div class="mc-grid-3" id="mc-runtime"></div>
+    <p class="small muted" style="margin-top:10px">The live JSON for this page is served at <code>/api/model-card</code>; pipeline traces are summarized at <code>/api/traces</code>.</p>
+  </section>
+
+  <div class="mc-foot">
+    PulseQueue — AI Triage Co-Pilot · research prototype for EPOCH ZERO PS 2.4 “Forty Patients, One Hour” · synthetic data only · not for clinical use.
+  </div>
+</main>
+
+<script src="/model-card.js"></script>
+</body>
+</html>

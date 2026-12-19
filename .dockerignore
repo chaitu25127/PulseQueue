@@ -1,0 +1,41 @@
+# Git / VCS
+.git
+.gitignore
+
+# Secrets — never in the image
+.env
+.env.*
+!.env.example
+
+# Local runtime state
+logs/
+data/pulsequeue.db
+data/pulsequeue.db-*
+*.db-wal
+*.db-shm
+
+# Python caches / envs
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Not needed at runtime (tests, training, docs render locally)
+tests/
+ml_training/
+docs/
+*.md
+!data/**/*.md
+# NOTE: reports/ IS shipped — /api/model-card falls back to
+# reports/complaint_nlp_metrics.json when the artifacts copy is absent.
+
+# OS / editors
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Frontend tooling (none today, but keep images clean if added later)
+node_modules/

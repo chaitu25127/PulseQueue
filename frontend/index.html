@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="PulseQueue — AI Triage Co-Pilot. Research prototype for synthetic casualty triage decision support. Not a medical device.">
+  <title>PulseQueue — AI Triage Co-Pilot (research prototype)</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f1b33'/%3E%3Cpath d='M4 17h6l2-5 4 10 3-7 2 2h7' fill='none' stroke='%233ddc97' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div id="app">
+  <!-- ============================ Top bar ============================ -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 40 40" width="38" height="38"><rect width="40" height="40" rx="11" fill="#16294d"/><path d="M5 21h8l2.6-6.5 5 14 3.6-9 2.4 3.5H35" fill="none" stroke="#3ddc97" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="brand-text">
+        <div class="brand-name">PulseQueue <span class="brand-tag">AI Triage Co-Pilot</span></div>
+        <div class="brand-sub">Casualty desk decision support · synthetic data only</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="pill pill-proto" title="Research prototype. Not a medical device. Not clinically validated.">RESEARCH PROTOTYPE</span>
+      <span class="pill" id="ws-pill" title="Live connection to the queue board"><span class="dot dot-gray" id="ws-dot"></span><span id="ws-text">Connecting…</span></span>
+      <span class="pill" id="gemini-pill" title="Gemini status"><span class="dot dot-gray" id="gemini-dot"></span><span id="gemini-text">Gemini…</span></span>
+      <a class="btn btn-ghost btn-sm" href="/model-card.html" target="_blank" rel="noopener">Model card &amp; limits</a>
+      <button class="btn btn-ghost btn-sm" id="btn-audit" type="button">Audit trail</button>
+    </div>
+  </header>
+
+  <!-- ============================ Banners ============================ -->
+  <div id="degraded-banner" class="banner banner-degraded hidden" role="alert"></div>
+  <div id="alert-banner" class="banner banner-alert hidden" role="alert" aria-live="assertive"></div>
+  <div class="disclaimer-bar" id="disclaimer-bar">
+    <strong>Research prototype — not a medical device and not clinically validated.</strong>
+    Decision support only: staff make every clinical decision. Nothing here diagnoses or prescribes. All patients shown are synthetic.
+  </div>
+
+  <!-- ============================ Stats strip ============================ -->
+  <section class="stats" id="stats" aria-label="Queue summary"></section>
+
+  <!-- ============================ Main layout ============================ -->
+  <main class="layout">
+    <section class="queue-panel" aria-labelledby="queue-title">
+      <div class="panel-head">
+        <div>
+          <h1 id="queue-title">Casualty queue</h1>
+          <p class="muted small">Ordered by effective priority → staff-pinned first → calibrated expected urgency → arrival time.</p>
+        </div>
+        <div class="panel-actions">
+          <button class="btn btn-primary" id="btn-new-intake" type="button">
+            <span aria-hidden="true">＋</span> New intake
+          </button>
+          <button class="btn" id="btn-refresh" type="button" title="Refresh snapshot" aria-label="Refresh snapshot">⟳</button>
+        </div>
+      </div>
+      <div id="filter-note" class="filter-note hidden"></div>
+      <div id="seeding-note" class="seeding-note hidden"><span class="spinner"></span> Demo patients are being triaged (live Gemini)…</div>
+      <div id="queue-list" class="queue-list" aria-live="polite"></div>
+      <div id="queue-empty" class="empty-state hidden">
+        <h3>The board is empty</h3>
+        <p class="muted">Register a new intake, or run the 40-patient surge simulator from the side panel.</p>
+        <button class="btn btn-primary" type="button" data-open-intake>＋ Register first intake</button>
+      </div>
+    </section>
+
+    <aside class="side-panel" aria-label="Simulation and briefing">
+      <!-- Surge -->
+      <section class="card" id="surge-card">
+        <div class="card-head">
+          <h2>Surge simulator</h2>
+          <span class="badge" id="surge-status-badge">idle</span>
+        </div>
+        <p class="muted small">40 synthetic arrivals over 60 simulated minutes on a compressed clock — scored through the <em>same</em> pipeline, with scheduled follow-up readings that worsen or recover while waiting.</p>
+        <div id="surge-progress-wrap" class="hidden">
+          <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="60" id="surge-progress"><div class="progress-fill" id="surge-progress-fill"></div></div>
+          <div class="surge-meta" id="surge-meta"></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btn-surge" type="button">▶ Run 40-patient surge</button>
+        </div>
+        <p class="hint small" id="surge-hint">Compressed clock ≈ 40 s. The first 2 featured arrivals call live Gemini; the bulk use local NLP + template reasons tagged “simulated”.</p>
+      </section>
+
+      <!-- Brief -->
+      <section class="card" id="brief-card">
+        <div class="card-head">
+          <h2>Shift brief</h2>
+          <button class="btn btn-sm" id="btn-brief" type="button">Generate brief</button>
+        </div>
+        <p class="muted small">2–3 sentences from structured counts only. Gemini drafts it; a guardrail checks every number; otherwise a deterministic brief is used.</p>
+        <div id="brief-output" class="brief-output hidden"></div>
+      </section>
+
+      <!-- Alerts -->
+      <section class="card" id="alerts-card">
+        <div class="card-head">
+          <h2>Change alerts</h2>
+          <span class="badge badge-muted" id="alerts-count">0</span>
+        </div>
+        <p class="muted small">Explicit “what changed” alerts from re-scores. Newest first.</p>
+        <div id="alerts-feed" class="alerts-feed"><div class="empty-note small muted">No alerts yet. Add a reading or inject a deterioration.</div></div>
+      </section>
+
+      <!-- Demo controls -->
+      <section class="card" id="demo-card">
+        <div class="card-head"><h2>Demo controls</h2></div>
+        <div class="control-row">
+          <div>
+            <div class="control-title">Inject synthetic deterioration</div>
+            <div class="muted small">Adds a worsening reading to a waiting patient and triggers re-score + alert.</div>
+          </div>
+        </div>
+        <button class="btn btn-warn-outline btn-block" id="btn-deteriorate" type="button">Inject deterioration</button>
+        <div class="control-row switch-row">
+          <div>
+            <div class="control-title">Simulate Gemini outage</div>
+            <div class="muted small">Next live intake falls back to local NLP + deterministic templates and the DEGRADED MODE banner appears.</div>
+          </div>
+          <label class="switch" title="Force Gemini down for the demo">
+            <input type="checkbox" id="toggle-outage" aria-label="Simulate Gemini outage">
+            <span class="switch-track"></span>
+          </label>
+        </div>
+        <button class="btn btn-danger-outline btn-block" id="btn-reset" type="button">Reset demo data &amp; reseed</button>
+        <div class="link-row small">
+          <a href="/api/docs" target="_blank" rel="noopener">API docs</a>
+          <a href="/api/health" target="_blank" rel="noopener">Health JSON</a>
+          <a href="/api/traces?limit=20" target="_blank" rel="noopener">Trace tail</a>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <span>PulseQueue v1.0.0 · LangGraph pipeline · calibrated ML + NEWS2/qSOFA + deterministic safety floors · Gemini never ranks</span>
+    <span>Research prototype · synthetic data · not for clinical use</span>
+  </footer>
+</div>
+
+<!-- ============================ Intake modal ============================ -->
+<div class="modal-backdrop hidden" id="modal-intake" role="dialog" aria-modal="true" aria-labelledby="intake-title">
+  <div class="modal modal-lg">
+    <div class="modal-head">
+      <div>
+        <h2 id="intake-title">New intake</h2>
+        <p class="muted small">Partial intake is accepted — leave vitals blank if not measured yet. Physiologically impossible values are rejected and nothing is stored.</p>
+      </div>
+      <button class="icon-btn" type="button" data-close-modal aria-label="Close intake form">✕</button>
+    </div>
+    <form id="intake-form" novalidate autocomplete="off">
+      <div class="modal-body">
+        <div class="example-row">
+          <span class="small muted">Try an example:</span>
+          <button type="button" class="chip-btn" data-example="chest">Chest pain (EN)</button>
+          <button type="button" class="chip-btn" data-example="fever">Fever, partial vitals</button>
+          <button type="button" class="chip-btn" data-example="trauma">Trauma, no vitals yet</button>
+          <button type="button" class="chip-btn" data-example="impossible">Invalid SpO2 (rejection demo)</button>
+        </div>
+        <div class="form-errors hidden" id="intake-errors" role="alert"></div>
+
+        <div class="form-grid">
+          <label class="field field-sm">
+            <span>Age (adult, 18–120)</span>
+            <input type="number" id="in-age" name="age" min="18" max="120" step="1" inputmode="numeric" placeholder="e.g. 64" required>
+            <em class="field-error" data-error-for="age"></em>
+          </label>
+          <label class="field field-sm">
+            <span>Sex</span>
+            <select id="in-sex" name="sex">
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label class="field field-sm">
+            <span>Complaint language</span>
+            <select id="in-lang" name="complaint_lang">
+              <option value="auto">Auto-detect</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Complaint in the patient's own words</span>
+          <textarea id="in-complaint" name="complaint_text" rows="3" maxlength="600" placeholder="e.g. Severe chest pain since 40 minutes, sweating, pain spreading to left arm" required></textarea>
+          <em class="field-error" data-error-for="complaint_text"></em>
+        </label>
+
+        <fieldset class="fieldset">
+          <legend>Known history <span class="muted small">(optional — extracted mentions are cross-checked too)</span></legend>
+          <div class="check-grid" id="in-history">
+            <label><input type="checkbox" name="history" value="diabetes"> Diabetes</label>
+            <label><input type="checkbox" name="history" value="hypertension"> High blood pressure</label>
+            <label><input type="checkbox" name="history" value="heart_disease"> Heart disease</label>
+            <label><input type="checkbox" name="history" value="copd_or_asthma"> COPD / asthma</label>
+            <label><input type="checkbox" name="history" value="kidney_disease"> Kidney disease</label>
+            <label><input type="checkbox" name="history" value="immunocompromised"> Weakened immunity</label>
+            <label><input type="checkbox" name="history" value="pregnancy"> Pregnancy</label>
+            <label><input type="checkbox" name="history" value="bleeding_disorder"> Bleeding disorder</label>
+            <label><input type="checkbox" name="history" value="smoker"> Smoker</label>
+          </div>
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend>Vitals <span class="muted small">(all optional — blank = missing, never imputed)</span></legend>
+          <div class="vitals-grid">
+            <label class="field"><span>Heart rate <small>bpm</small></span><input type="number" data-vital="hr" step="1" placeholder="—"><em class="field-error" data-error-for="vitals.hr"></em></label>
+            <label class="field"><span>Respiratory rate <small>/min</small></span><input type="number" data-vital="rr" step="1" placeholder="—"><em class="field-error" data-error-for="vitals.rr"></em></label>
+            <label class="field"><span>SpO₂ <small>%</small></span><input type="number" data-vital="spo2" step="1" placeholder="—"><em class="field-error" data-error-for="vitals.spo2"></em></label>
+            <label class="field"><span>Systolic BP <small>mmHg</small></span><input type="number" data-vital="sbp" step="1" placeholder="—"><em class="field-error" data-error-for="vitals.sbp"></em></label>
+            <label class="field"><span>Diastolic BP <small>mmHg</small></span><input type="number" data-vital="dbp" step="1" placeholder="—"><em class="field-error" data-error-for="vitals.dbp"></em></label>
+            <label class="field"><span>Temperature <small>°C</small></span><input type="number" data-vital="temp_c" step="0.1" placeholder="—"><em class="field-error" data-error-for="vitals.temp_c"></em></label>
+            <label class="field"><span>Consciousness <small>AVPU</small></span>
+              <select data-vital="consciousness">
+                <option value="">— not assessed —</option>
+                <option value="alert">Alert</option>
+                <option value="voice">Responds to voice</option>
+                <option value="pain">Responds to pain</option>
+                <option value="unresponsive">Unresponsive</option>
+              </select>
+            </label>
+            <label class="field"><span>On supplemental oxygen</span>
+              <select data-vital="on_oxygen">
+                <option value="">— unknown —</option>
+                <option value="false">No (room air)</option>
+                <option value="true">Yes</option>
+              </select>
+            </label>
+          </div>
+          <p class="hint small">Plausible ranges: HR 20–300 · RR 4–70 · SpO₂ 50–100% · SBP 40–300 · DBP 20–200 · Temp 30–45 °C · DBP must be below SBP.</p>
+        </fieldset>
+      </div>
+      <div class="modal-foot">
+        <span class="small muted" id="intake-foot-note">Gemini structures the complaint text and refines the reason; the ML model + clinical rules decide priority.</span>
+        <div class="btn-row">
+          <button type="button" class="btn" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary" id="intake-submit">Register &amp; triage</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============================ Add reading modal ============================ -->
+<div class="modal-backdrop hidden" id="modal-reading" role="dialog" aria-modal="true" aria-labelledby="reading-title">
+  <div class="modal modal-md">
+    <div class="modal-head">
+      <div>
+        <h2 id="reading-title">New reading — re-score</h2>
+        <p class="muted small" id="reading-sub">Prefilled from the latest reading. Change what was re-measured; blanks count as missing.</p>
+      </div>
+      <button class="icon-btn" type="button" data-close-modal aria-label="Close reading form">✕</button>
+    </div>
+    <form id="reading-form" novalidate autocomplete="off">
+      <div class="modal-body">
+        <div class="form-errors hidden" id="reading-errors" role="alert"></div>
+        <div class="vitals-grid">
+          <label class="field"><span>Heart rate <small>bpm</small></span><input type="number" data-vital="hr" step="1"><em class="field-error" data-error-for="vitals.hr"></em></label>
+          <label class="field"><span>Respiratory rate <small>/min</small></span><input type="number" data-vital="rr" step="1"><em class="field-error" data-error-for="vitals.rr"></em></label>
+          <label class="field"><span>SpO₂ <small>%</small></span><input type="number" data-vital="spo2" step="1"><em class="field-error" data-error-for="vitals.spo2"></em></label>
+          <label class="field"><span>Systolic BP <small>mmHg</small></span><input type="number" data-vital="sbp" step="1"><em class="field-error" data-error-for="vitals.sbp"></em></label>
+          <label class="field"><span>Diastolic BP <small>mmHg</small></span><input type="number" data-vital="dbp" step="1"><em class="field-error" data-error-for="vitals.dbp"></em></label>
+          <label class="field"><span>Temperature <small>°C</small></span><input type="number" data-vital="temp_c" step="0.1"><em class="field-error" data-error-for="vitals.temp_c"></em></label>
+          <label class="field"><span>Consciousness <small>AVPU</small></span>
+            <select data-vital="consciousness">
+              <option value="">— not assessed —</option>
+              <option value="alert">Alert</option>
+              <option value="voice">Responds to voice</option>
+              <option value="pain">Responds to pain</option>
+              <option value="unresponsive">Unresponsive</option>
+            </select>
+          </label>
+          <label class="field"><span>On supplemental oxygen</span>
+            <select data-vital="on_oxygen">
+              <option value="">— unknown —</option>
+              <option value="false">No (room air)</option>
+              <option value="true">Yes</option>
+            </select>
+          </label>
+        </div>
+        <p class="hint small">At least one vital is required. Trend flags fire on: SpO₂ drop ≥3 pts · RR rise ≥4 · SBP drop ≥20 · HR rise ≥20 · Temp rise ≥1.5 °C · worse consciousness · NEWS2 rise ≥2.</p>
+      </div>
+      <div class="modal-foot">
+        <span class="small muted">A re-score appends a new score event — earlier scores stay immutable. Staff override (if active) is preserved.</span>
+        <div class="btn-row">
+          <button type="button" class="btn" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary" id="reading-submit">Record reading &amp; re-score</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============================ Override modal ============================ -->
+<div class="modal-backdrop hidden" id="modal-override" role="dialog" aria-modal="true" aria-labelledby="override-title">
+  <div class="modal modal-md">
+    <div class="modal-head">
+      <div>
+        <h2 id="override-title">Staff override</h2>
+        <p class="muted small" id="override-sub">Staff judgement wins. A reason is mandatory and the model's suggestion is preserved.</p>
+      </div>
+      <button class="icon-btn" type="button" data-close-modal aria-label="Close override form">✕</button>
+    </div>
+    <form id="override-form" novalidate autocomplete="off">
+      <div class="modal-body">
+        <div class="override-context" id="override-context"></div>
+        <div class="form-errors hidden" id="override-errors" role="alert"></div>
+        <fieldset class="fieldset">
+          <legend>Set priority to</legend>
+          <div class="priority-options" id="override-priorities">
+            <label class="prio-opt prio-1"><input type="radio" name="new_urgency" value="1"><span class="prio-opt-inner"><strong>P1</strong><span>Immediate</span></span></label>
+            <label class="prio-opt prio-2"><input type="radio" name="new_urgency" value="2"><span class="prio-opt-inner"><strong>P2</strong><span>Emergent</span></span></label>
+            <label class="prio-opt prio-3"><input type="radio" name="new_urgency" value="3"><span class="prio-opt-inner"><strong>P3</strong><span>Urgent</span></span></label>
+            <label class="prio-opt prio-4"><input type="radio" name="new_urgency" value="4"><span class="prio-opt-inner"><strong>P4</strong><span>Standard</span></span></label>
+            <label class="prio-opt prio-5"><input type="radio" name="new_urgency" value="5"><span class="prio-opt-inner"><strong>P5</strong><span>Low</span></span></label>
+          </div>
+        </fieldset>
+        <label class="field">
+          <span>Reason for override <strong class="req">required</strong></span>
+          <textarea id="override-reason" name="reason" rows="3" maxlength="300" placeholder="e.g. Senior review: pain resolved after treatment, vitals stable on re-check" required></textarea>
+          <em class="field-error" data-error-for="reason"></em>
+        </label>
+        <div class="form-grid">
+          <label class="field field-sm">
+            <span>Recorded by <small>(role / initials)</small></span>
+            <input type="text" id="override-actor" name="actor" maxlength="40" value="Staff" placeholder="e.g. Dr Rao / Triage nurse">
+          </label>
+          <label class="check-inline"><input type="checkbox" id="override-pin"> Pin to top of the chosen priority band</label>
+        </div>
+        <p class="hint small">Overrides never call an LLM. The override, prior priority, machine priority and model suggestion are written to append-only tables and the hash-chained audit log.</p>
+      </div>
+      <div class="modal-foot">
+        <span class="small muted">Future re-scores keep the staff override until it is cleared.</span>
+        <div class="btn-row">
+          <button type="button" class="btn" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary" id="override-submit">Record override</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============================ Patient detail drawer ============================ -->
+<div class="drawer-backdrop hidden" id="drawer-backdrop">
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="drawer-head">
+      <div>
+        <h2 id="drawer-title">Patient</h2>
+        <div class="muted small" id="drawer-sub"></div>
+      </div>
+      <button class="icon-btn" type="button" id="drawer-close" aria-label="Close patient detail">✕</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+</div>
+
+<!-- ============================ Audit modal ============================ -->
+<div class="modal-backdrop hidden" id="modal-audit" role="dialog" aria-modal="true" aria-labelledby="audit-title">
+  <div class="modal modal-xl">
+    <div class="modal-head">
+      <div>
+        <h2 id="audit-title">Audit trail</h2>
+        <p class="muted small">Append-only event tables + SHA-256 hash chain. SQLite triggers block UPDATE/DELETE; only a demo reset starts a new chain.</p>
+      </div>
+      <button class="icon-btn" type="button" data-close-modal aria-label="Close audit trail">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="audit-toolbar">
+        <div id="audit-chain" class="chain-box">Verifying chain…</div>
+        <div class="audit-tools">
+          <select id="audit-type-filter" aria-label="Filter by event type">
+            <option value="">All event types</option>
+            <option value="patient_arrived">patient_arrived</option>
+            <option value="reading_recorded">reading_recorded</option>
+            <option value="score_published">score_published</option>
+            <option value="staff_override">staff_override</option>
+            <option value="override_cleared">override_cleared</option>
+            <option value="system_mode_changed">system_mode_changed</option>
+            <option value="demo_reset">demo_reset</option>
+            <option value="service_started">service_started</option>
+          </select>
+          <button class="btn btn-sm" id="audit-verify-btn" type="button">Verify chain</button>
+          <button class="btn btn-sm" id="audit-refresh-btn" type="button">⟳ Refresh</button>
+        </div>
+      </div>
+      <div class="audit-note small muted">
+        <code>entry_hash = SHA-256(prev_hash | event_id | ts | event_type | patient_id | actor | summary | canonical_json(data))</code>
+      </div>
+      <div class="table-wrap">
+        <table class="audit-table" id="audit-table">
+          <thead><tr><th>Event</th><th>Time</th><th>Type</th><th>Patient</th><th>Actor</th><th>Summary</th><th>Hash</th></tr></thead>
+          <tbody id="audit-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="false"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>

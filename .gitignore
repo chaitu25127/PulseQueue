@@ -1,0 +1,24 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Runtime data
+logs/
+.pytest_cache/
+data/pulsequeue.db
+data/pulsequeue.db-*
+*.db-wal
+*.db-shm
+reports/*.json.tmp
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

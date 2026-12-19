@@ -1,0 +1,5 @@
+# Full local/demo environment: adds local dense embeddings for hybrid retrieval.
+# sentence-transformers pulls torch; if unavailable at runtime the retriever
+# automatically falls back to BM25 + TF-IDF vectors and reports it in /api/health.
+-r requirements.txt
+sentence-transformers==6.3.0

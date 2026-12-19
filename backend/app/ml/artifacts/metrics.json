@@ -1,0 +1,1268 @@
+{
+  "model_version": "urgency-hgb-1.0.1",
+  "feature_version": "features-1.0.0",
+  "rules_version": "clinical-rules-1.0.0",
+  "generated_at": "2026-12-18T14:27:36.144283+00:00",
+  "training_seconds": 116.3,
+  "data_note": "Synthetic cohort only (15000 encounters, latent-severity labels with noise and MCAR missingness). Not real patient data; metrics are not clinical validation.",
+  "dataset": {
+    "seed": 20261219,
+    "n_total": 15000,
+    "label_distribution": {
+      "1": 875,
+      "2": 1827,
+      "3": 2962,
+      "4": 4041,
+      "5": 5295
+    },
+    "split_sizes": {
+      "train": 9000,
+      "calibration": 3000,
+      "test": 3000
+    },
+    "missing_rate_per_vital": 0.1,
+    "sparse_intake_rate": 0.03,
+    "latent_noise_sd": 0.32
+  },
+  "model": {
+    "type": "HistGradientBoostingClassifier (NaN-native, 55 features)",
+    "scorer_kind": "raw_hgb",
+    "scorer_selection_note": "sigmoid calibration did not lower calibration-split ECE (0.0450 raw vs 0.0732 calibrated); raw HGB probabilities kept",
+    "hyperparameters": {
+      "max_iter": 170,
+      "learning_rate": 0.06,
+      "max_leaf_nodes": 31,
+      "min_samples_leaf": 30,
+      "l2_regularization": 1.0,
+      "early_stopping": false,
+      "random_state": 42
+    },
+    "n_features": 55,
+    "class_order": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "shap_supported": true,
+    "shap_error": null
+  },
+  "urgency_scale": {
+    "1": "Immediate",
+    "2": "Emergent",
+    "3": "Urgent",
+    "4": "Standard",
+    "5": "Low priority"
+  },
+  "metric_definitions": {
+    "under_triage_rate": "fraction where predicted level is LESS urgent than the synthetic true level (pred > true)",
+    "severe_under_triage_rate": "fraction under-triaged by 2 or more levels",
+    "critical_under_triage_rate": "fraction with true level 1-2 predicted less urgent",
+    "over_triage_rate": "fraction predicted MORE urgent than the synthetic true level (pred < true)",
+    "ece_top_label": "top-label expected calibration error (10 bins)"
+  },
+  "calibration": {
+    "selection_split": "calibration (held out from fitting)",
+    "ece_raw_hgb_cal": 0.045,
+    "ece_sigmoid_calibrated_cal": 0.0732,
+    "selected_scorer": "raw_hgb",
+    "ece_raw_hgb_test": 0.0421,
+    "ece_sigmoid_calibrated_test": 0.0716,
+    "ece_selected_scorer_test": 0.0403
+  },
+  "policy_selection": {
+    "target_cal_under_triage": 0.03,
+    "target_cal_severe_under_triage": 0.004,
+    "selection_rule": "full system with smallest over-triage meeting calibration under-triage targets",
+    "selected": {
+      "under_cost": 4.0,
+      "critical_under_cost": 8.0,
+      "over_cost": 1.0
+    },
+    "grid": [
+      {
+        "under_cost": 1.0,
+        "critical_under_cost": 2.0,
+        "over_cost": 1.0,
+        "cal_policy_under_triage_rate": 0.103,
+        "cal_policy_over_triage_rate": 0.137,
+        "cal_policy_accuracy": 0.76,
+        "cal_system_under_triage_rate": 0.069,
+        "cal_system_severe_under_triage_rate": 0.0003,
+        "cal_system_critical_under_triage_rate": 0.0103,
+        "cal_system_over_triage_rate": 0.3243,
+        "cal_system_accuracy": 0.6067,
+        "cal_floors_raised_fraction": 0.2337
+      },
+      {
+        "under_cost": 1.1,
+        "critical_under_cost": 2.2,
+        "over_cost": 1.0,
+        "cal_policy_under_triage_rate": 0.0977,
+        "cal_policy_over_triage_rate": 0.1423,
+        "cal_policy_accuracy": 0.76,
+        "cal_system_under_triage_rate": 0.066,
+        "cal_system_severe_under_triage_rate": 0.0003,
+        "cal_system_critical_under_triage_rate": 0.0093,
+        "cal_system_over_triage_rate": 0.3283,
+        "cal_system_accuracy": 0.6057,
+        "cal_floors_raised_fraction": 0.2303
+      },
+      {
+        "under_cost": 1.2,
+        "critical_under_cost": 2.4,
+        "over_cost": 1.0,
+        "cal_policy_under_triage_rate": 0.0937,
+        "cal_policy_over_triage_rate": 0.148,
+        "cal_policy_accuracy": 0.7583,
+        "cal_system_under_triage_rate": 0.0633,
+        "cal_system_severe_under_triage_rate": 0.0003,
+        "cal_system_critical_under_triage_rate": 0.0087,
+        "cal_system_over_triage_rate": 0.331,
+        "cal_system_accuracy": 0.6057,
+        "cal_floors_raised_fraction": 0.2267
+      },
+      {
+        "under_cost": 1.3,
+        "critical_under_cost": 2.6,
+        "over_cost": 1.0,
+        "cal_policy_under_triage_rate": 0.089,
+        "cal_policy_over_triage_rate": 0.154,
+        "cal_policy_accuracy": 0.757,
+        "cal_system_under_triage_rate": 0.06,
+        "cal_system_severe_under_triage_rate": 0.0,
+        "cal_system_critical_under_triage_rate": 0.0083,
+        "cal_system_over_triage_rate": 0.335,
+        "cal_system_accuracy": 0.605,
+        "cal_floors_raised_fraction": 0.2247
+      },
+      {
+        "under_cost": 1.4,
+        "critical_under_cost": 2.8,
+        "over_cost": 1.0,
+        "cal_policy_under_triage_rate": 0.0833,
+        "cal_policy_over_triage_rate": 0.1607,
+        "cal_policy_accuracy": 0.756,
+        "cal_system_under_triage_rate": 0.0573,
+        "cal_system_severe_under_triage_rate": 0.0,
+        "cal_system_critical_under_triage_rate": 0.008,
+        "cal_system_over_triage_rate": 0.339,
+        "cal_system_accuracy": 0.6037,
+        "cal_floors_raised_fraction": 0.2207
+      },
+      {
+        "under_cost": 1.5,
+        "critical_under_cost": 3.0,
+        "over_cost": 1.0,
+        "cal_policy_under_triage_rate": 0.081,
+        "cal_policy_over_triage_rate": 0.1673,
+        "cal_policy_accuracy": 0.7517,
+        "cal_system_under_triage_rate": 0.056,
+        "cal_system_severe_under_triage_rate": 0.0,
+        "cal_system_critical_under_triage_rate": 0.008,
+        "cal_system_over_triage_rate": 0.342,
+        "cal_system_accuracy": 0.602,
+        "cal_floors_raised_fraction": 0.2167
+      },
+      {
+        "under_cost": 1.7,
+        "critical_under_cost": 3.4,
+        "over_cost": 1.0,
+        "cal_policy_under_triage_rate": 0.0767,
+        "cal_policy_over_triage_rate": 0.184,
+        "cal_policy_accuracy": 0.7393,
+        "cal_system_under_triage_rate": 0.0533,
+        "cal_system_severe_under_triage_rate": 0.0,
+        "cal_system_critical_under_triage_rate": 0.008,
+        "cal_system_over_triage_rate": 0.352,
+        "cal_system_accuracy": 0.5947,
+        "cal_floors_raised_fraction": 0.2107
+      },
+      {
+        "under_cost": 2.0,
+        "critical_under_cost": 4.0,
+        "over_cost": 1.0,
+        "cal_policy_under_triage_rate": 0.0683,
+        "cal_policy_over_triage_rate": 0.194,
+        "cal_policy_accuracy": 0.7377,
+        "cal_system_under_triage_rate": 0.0483,
+        "cal_system_severe_under_triage_rate": 0.0,
+        "cal_system_critical_under_triage_rate": 0.0073,
+        "cal_system_over_triage_rate": 0.3583,
+        "cal_system_accuracy": 0.5933,
+        "cal_floors_raised_fraction": 0.206
+      },
+      {
+        "under_cost": 2.4,
+        "critical_under_cost": 4.8,
+        "over_cost": 1.0,
+        "cal_policy_under_triage_rate": 0.06,
+        "cal_policy_over_triage_rate": 0.2153,
+        "cal_policy_accuracy": 0.7247,
+        "cal_system_under_triage_rate": 0.0433,
+        "cal_system_severe_under_triage_rate": 0.0,
+        "cal_system_critical_under_triage_rate": 0.0067,
+        "cal_system_over_triage_rate": 0.3713,
+        "cal_system_accuracy": 0.5853,
+        "cal_floors_raised_fraction": 0.1973
+      },
+      {
+        "under_cost": 3.0,
+        "critical_under_cost": 6.0,
+        "over_cost": 1.0,
+        "cal_policy_under_triage_rate": 0.0523,
+        "cal_policy_over_triage_rate": 0.24,
+        "cal_policy_accuracy": 0.7077,
+        "cal_system_under_triage_rate": 0.0367,
+        "cal_system_severe_under_triage_rate": 0.0,
+        "cal_system_critical_under_triage_rate": 0.006,
+        "cal_system_over_triage_rate": 0.3877,
+        "cal_system_accuracy": 0.5757,
+        "cal_floors_raised_fraction": 0.1903
+      },
+      {
+        "under_cost": 4.0,
+        "critical_under_cost": 8.0,
+        "over_cost": 1.0,
+        "cal_policy_under_triage_rate": 0.043,
+        "cal_policy_over_triage_rate": 0.272,
+        "cal_policy_accuracy": 0.685,
+        "cal_system_under_triage_rate": 0.03,
+        "cal_system_severe_under_triage_rate": 0.0,
+        "cal_system_critical_under_triage_rate": 0.0047,
+        "cal_system_over_triage_rate": 0.408,
+        "cal_system_accuracy": 0.562,
+        "cal_floors_raised_fraction": 0.178
+      },
+      {
+        "under_cost": 6.0,
+        "critical_under_cost": 12.0,
+        "over_cost": 1.0,
+        "cal_policy_under_triage_rate": 0.0343,
+        "cal_policy_over_triage_rate": 0.3213,
+        "cal_policy_accuracy": 0.6443,
+        "cal_system_under_triage_rate": 0.025,
+        "cal_system_severe_under_triage_rate": 0.0,
+        "cal_system_critical_under_triage_rate": 0.0043,
+        "cal_system_over_triage_rate": 0.44,
+        "cal_system_accuracy": 0.535,
+        "cal_floors_raised_fraction": 0.161
+      },
+      {
+        "under_cost": 8.0,
+        "critical_under_cost": 16.0,
+        "over_cost": 1.0,
+        "cal_policy_under_triage_rate": 0.0283,
+        "cal_policy_over_triage_rate": 0.3663,
+        "cal_policy_accuracy": 0.6053,
+        "cal_system_under_triage_rate": 0.0213,
+        "cal_system_severe_under_triage_rate": 0.0,
+        "cal_system_critical_under_triage_rate": 0.0043,
+        "cal_system_over_triage_rate": 0.4723,
+        "cal_system_accuracy": 0.5063,
+        "cal_floors_raised_fraction": 0.147
+      },
+      {
+        "under_cost": 12.0,
+        "critical_under_cost": 24.0,
+        "over_cost": 1.0,
+        "cal_policy_under_triage_rate": 0.0193,
+        "cal_policy_over_triage_rate": 0.4273,
+        "cal_policy_accuracy": 0.5533,
+        "cal_system_under_triage_rate": 0.0143,
+        "cal_system_severe_under_triage_rate": 0.0,
+        "cal_system_critical_under_triage_rate": 0.003,
+        "cal_system_over_triage_rate": 0.518,
+        "cal_system_accuracy": 0.4677,
+        "cal_floors_raised_fraction": 0.1323
+      }
+    ]
+  },
+  "test": {
+    "raw_argmax": {
+      "n": 3000,
+      "accuracy": 0.7613,
+      "macro_f1": 0.7396,
+      "quadratic_weighted_kappa": 0.9176,
+      "under_triage_rate": 0.1317,
+      "severe_under_triage_rate": 0.001,
+      "critical_under_triage_rate": 0.0427,
+      "over_triage_rate": 0.107,
+      "per_level": {
+        "under_triage_rate": {
+          "1": 0.2457,
+          "2": 0.2322,
+          "3": 0.1791,
+          "4": 0.1993,
+          "5": 0.0
+        },
+        "recall": {
+          "1": 0.7543,
+          "2": 0.6557,
+          "3": 0.7111,
+          "4": 0.6844,
+          "5": 0.8857
+        }
+      },
+      "confusion_matrix": [
+        [
+          132,
+          43,
+          0,
+          0,
+          0
+        ],
+        [
+          41,
+          240,
+          83,
+          2,
+          0
+        ],
+        [
+          4,
+          61,
+          421,
+          105,
+          1
+        ],
+        [
+          0,
+          1,
+          93,
+          553,
+          161
+        ],
+        [
+          0,
+          0,
+          0,
+          121,
+          938
+        ]
+      ],
+      "level_labels": [
+        "1 Immediate",
+        "2 Emergent",
+        "3 Urgent",
+        "4 Standard",
+        "5 Low priority"
+      ],
+      "ece_top_label": 0.0421
+    },
+    "sigmoid_calibrated_argmax": {
+      "n": 3000,
+      "accuracy": 0.762,
+      "macro_f1": 0.7445,
+      "quadratic_weighted_kappa": 0.9184,
+      "under_triage_rate": 0.132,
+      "severe_under_triage_rate": 0.001,
+      "critical_under_triage_rate": 0.045,
+      "over_triage_rate": 0.106,
+      "per_level": {
+        "under_triage_rate": {
+          "1": 0.2,
+          "2": 0.2732,
+          "3": 0.1791,
+          "4": 0.1918,
+          "5": 0.0
+        },
+        "recall": {
+          "1": 0.8,
+          "2": 0.6202,
+          "3": 0.7264,
+          "4": 0.6844,
+          "5": 0.8839
+        }
+      },
+      "confusion_matrix": [
+        [
+          140,
+          35,
+          0,
+          0,
+          0
+        ],
+        [
+          39,
+          227,
+          99,
+          1,
+          0
+        ],
+        [
+          2,
+          54,
+          430,
+          104,
+          2
+        ],
+        [
+          0,
+          0,
+          100,
+          553,
+          155
+        ],
+        [
+          0,
+          0,
+          0,
+          123,
+          936
+        ]
+      ],
+      "level_labels": [
+        "1 Immediate",
+        "2 Emergent",
+        "3 Urgent",
+        "4 Standard",
+        "5 Low priority"
+      ],
+      "ece_top_label": 0.0716
+    },
+    "selected_scorer_argmax": {
+      "n": 3000,
+      "accuracy": 0.7783,
+      "macro_f1": 0.7626,
+      "quadratic_weighted_kappa": 0.9234,
+      "under_triage_rate": 0.1203,
+      "severe_under_triage_rate": 0.0013,
+      "critical_under_triage_rate": 0.0407,
+      "over_triage_rate": 0.1013,
+      "per_level": {
+        "under_triage_rate": {
+          "1": 0.2229,
+          "2": 0.2268,
+          "3": 0.174,
+          "4": 0.1683,
+          "5": 0.0
+        },
+        "recall": {
+          "1": 0.7771,
+          "2": 0.6803,
+          "3": 0.7314,
+          "4": 0.729,
+          "5": 0.8763
+        }
+      },
+      "confusion_matrix": [
+        [
+          136,
+          39,
+          0,
+          0,
+          0
+        ],
+        [
+          34,
+          249,
+          79,
+          4,
+          0
+        ],
+        [
+          1,
+          55,
+          433,
+          103,
+          0
+        ],
+        [
+          0,
+          0,
+          83,
+          589,
+          136
+        ],
+        [
+          0,
+          0,
+          0,
+          131,
+          928
+        ]
+      ],
+      "level_labels": [
+        "1 Immediate",
+        "2 Emergent",
+        "3 Urgent",
+        "4 Standard",
+        "5 Low priority"
+      ],
+      "ece_top_label": 0.0403
+    },
+    "cost_policy_ml_only": {
+      "n": 3000,
+      "accuracy": 0.668,
+      "macro_f1": 0.6544,
+      "quadratic_weighted_kappa": 0.8924,
+      "under_triage_rate": 0.0457,
+      "severe_under_triage_rate": 0.0,
+      "critical_under_triage_rate": 0.009,
+      "over_triage_rate": 0.2863,
+      "per_level": {
+        "under_triage_rate": {
+          "1": 0.0514,
+          "2": 0.0492,
+          "3": 0.0693,
+          "4": 0.0854,
+          "5": 0.0
+        },
+        "recall": {
+          "1": 0.9486,
+          "2": 0.6557,
+          "3": 0.527,
+          "4": 0.6361,
+          "5": 0.729
+        }
+      },
+      "confusion_matrix": [
+        [
+          166,
+          9,
+          0,
+          0,
+          0
+        ],
+        [
+          108,
+          240,
+          18,
+          0,
+          0
+        ],
+        [
+          8,
+          231,
+          312,
+          41,
+          0
+        ],
+        [
+          0,
+          6,
+          219,
+          514,
+          69
+        ],
+        [
+          0,
+          0,
+          4,
+          283,
+          772
+        ]
+      ],
+      "level_labels": [
+        "1 Immediate",
+        "2 Emergent",
+        "3 Urgent",
+        "4 Standard",
+        "5 Low priority"
+      ],
+      "ece_top_label": 0.0403
+    },
+    "system_with_safety_floors": {
+      "n": 3000,
+      "accuracy": 0.5397,
+      "macro_f1": 0.5092,
+      "quadratic_weighted_kappa": 0.7968,
+      "under_triage_rate": 0.034,
+      "severe_under_triage_rate": 0.0,
+      "critical_under_triage_rate": 0.0043,
+      "over_triage_rate": 0.4263,
+      "per_level": {
+        "under_triage_rate": {
+          "1": 0.0171,
+          "2": 0.0273,
+          "3": 0.0524,
+          "4": 0.0718,
+          "5": 0.0
+        },
+        "recall": {
+          "1": 0.9829,
+          "2": 0.3962,
+          "3": 0.3666,
+          "4": 0.5767,
+          "5": 0.5845
+        }
+      },
+      "confusion_matrix": [
+        [
+          172,
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          211,
+          145,
+          10,
+          0,
+          0
+        ],
+        [
+          65,
+          279,
+          217,
+          31,
+          0
+        ],
+        [
+          10,
+          80,
+          194,
+          466,
+          58
+        ],
+        [
+          1,
+          24,
+          38,
+          377,
+          619
+        ]
+      ],
+      "level_labels": [
+        "1 Immediate",
+        "2 Emergent",
+        "3 Urgent",
+        "4 Standard",
+        "5 Low priority"
+      ],
+      "ece_top_label": 0.0403
+    },
+    "floors_raised_fraction": 0.1833
+  },
+  "baseline_news2_only": {
+    "n": 3000,
+    "accuracy": 0.5003,
+    "macro_f1": 0.4347,
+    "quadratic_weighted_kappa": 0.7908,
+    "under_triage_rate": 0.3077,
+    "severe_under_triage_rate": 0.0337,
+    "critical_under_triage_rate": 0.033,
+    "over_triage_rate": 0.192,
+    "per_level": {
+      "under_triage_rate": {
+        "1": 0.2114,
+        "2": 0.1694,
+        "3": 0.5017,
+        "4": 0.6522,
+        "5": 0.0
+      },
+      "recall": {
+        "1": 0.7886,
+        "2": 0.4372,
+        "3": 0.125,
+        "4": 0.2574,
+        "5": 0.8697
+      }
+    },
+    "confusion_matrix": [
+      [
+        138,
+        35,
+        1,
+        1,
+        0
+      ],
+      [
+        144,
+        160,
+        36,
+        23,
+        3
+      ],
+      [
+        27,
+        194,
+        74,
+        224,
+        73
+      ],
+      [
+        0,
+        69,
+        4,
+        208,
+        527
+      ],
+      [
+        0,
+        17,
+        2,
+        119,
+        921
+      ]
+    ],
+    "level_labels": [
+      "1 Immediate",
+      "2 Emergent",
+      "3 Urgent",
+      "4 Standard",
+      "5 Low priority"
+    ]
+  },
+  "subgroups_system": {
+    "age_band": {
+      "18-39": {
+        "n": 1044,
+        "under_triage_rate": 0.0364,
+        "severe_under_triage_rate": 0.0,
+        "over_triage_rate": 0.4387,
+        "accuracy": 0.5249
+      },
+      "40-64": {
+        "n": 1534,
+        "under_triage_rate": 0.0332,
+        "severe_under_triage_rate": 0.0,
+        "over_triage_rate": 0.4316,
+        "accuracy": 0.5352
+      },
+      "65+": {
+        "n": 422,
+        "under_triage_rate": 0.0308,
+        "severe_under_triage_rate": 0.0,
+        "over_triage_rate": 0.3768,
+        "accuracy": 0.5924
+      }
+    },
+    "sex": {
+      "male": {
+        "n": 1598,
+        "under_triage_rate": 0.0263,
+        "severe_under_triage_rate": 0.0,
+        "over_triage_rate": 0.4218,
+        "accuracy": 0.5519
+      },
+      "female": {
+        "n": 1349,
+        "under_triage_rate": 0.0437,
+        "severe_under_triage_rate": 0.0,
+        "over_triage_rate": 0.4337,
+        "accuracy": 0.5226
+      },
+      "other": {
+        "n": 53,
+        "under_triage_rate": 0.0189,
+        "severe_under_triage_rate": 0.0,
+        "over_triage_rate": 0.3774,
+        "accuracy": 0.6038
+      }
+    },
+    "core_vitals_missing": {
+      "none": {
+        "n": 1678,
+        "under_triage_rate": 0.0381,
+        "severe_under_triage_rate": 0.0,
+        "over_triage_rate": 0.3641,
+        "accuracy": 0.5977
+      },
+      "any": {
+        "n": 1322,
+        "under_triage_rate": 0.0287,
+        "severe_under_triage_rate": 0.0,
+        "over_triage_rate": 0.5053,
+        "accuracy": 0.466
+      }
+    }
+  },
+  "subgroups_policy_only": {
+    "age_band": {
+      "18-39": {
+        "n": 1044,
+        "under_triage_rate": 0.0479,
+        "severe_under_triage_rate": 0.0,
+        "over_triage_rate": 0.2941,
+        "accuracy": 0.658
+      },
+      "40-64": {
+        "n": 1534,
+        "under_triage_rate": 0.045,
+        "severe_under_triage_rate": 0.0,
+        "over_triage_rate": 0.2927,
+        "accuracy": 0.6623
+      },
+      "65+": {
+        "n": 422,
+        "under_triage_rate": 0.0427,
+        "severe_under_triage_rate": 0.0,
+        "over_triage_rate": 0.2441,
+        "accuracy": 0.7133
+      }
+    },
+    "sex": {
+      "male": {
+        "n": 1598,
+        "under_triage_rate": 0.0407,
+        "severe_under_triage_rate": 0.0,
+        "over_triage_rate": 0.2835,
+        "accuracy": 0.6758
+      },
+      "female": {
+        "n": 1349,
+        "under_triage_rate": 0.0526,
+        "severe_under_triage_rate": 0.0,
+        "over_triage_rate": 0.2913,
+        "accuracy": 0.656
+      },
+      "other": {
+        "n": 53,
+        "under_triage_rate": 0.0189,
+        "severe_under_triage_rate": 0.0,
+        "over_triage_rate": 0.2453,
+        "accuracy": 0.7358
+      }
+    },
+    "core_vitals_missing": {
+      "none": {
+        "n": 1678,
+        "under_triage_rate": 0.0459,
+        "severe_under_triage_rate": 0.0,
+        "over_triage_rate": 0.2646,
+        "accuracy": 0.6895
+      },
+      "any": {
+        "n": 1322,
+        "under_triage_rate": 0.0454,
+        "severe_under_triage_rate": 0.0,
+        "over_triage_rate": 0.3139,
+        "accuracy": 0.6407
+      }
+    }
+  },
+  "missing_data_stress": {
+    "mask_spo2_rr": {
+      "policy_only": {
+        "n": 3000,
+        "accuracy": 0.5353,
+        "macro_f1": 0.5263,
+        "quadratic_weighted_kappa": 0.8138,
+        "under_triage_rate": 0.0617,
+        "severe_under_triage_rate": 0.0007,
+        "critical_under_triage_rate": 0.0137,
+        "over_triage_rate": 0.403,
+        "per_level": {
+          "under_triage_rate": {
+            "1": 0.0743,
+            "2": 0.0765,
+            "3": 0.1318,
+            "4": 0.0817,
+            "5": 0.0
+          },
+          "recall": {
+            "1": 0.9257,
+            "2": 0.5519,
+            "3": 0.3395,
+            "4": 0.5668,
+            "5": 0.5505
+          }
+        },
+        "confusion_matrix": [
+          [
+            162,
+            13,
+            0,
+            0,
+            0
+          ],
+          [
+            136,
+            202,
+            26,
+            2,
+            0
+          ],
+          [
+            50,
+            263,
+            201,
+            78,
+            0
+          ],
+          [
+            4,
+            53,
+            227,
+            458,
+            66
+          ],
+          [
+            0,
+            2,
+            41,
+            433,
+            583
+          ]
+        ],
+        "level_labels": [
+          "1 Immediate",
+          "2 Emergent",
+          "3 Urgent",
+          "4 Standard",
+          "5 Low priority"
+        ],
+        "ece_top_label": 0.0635
+      },
+      "system_with_floors": {
+        "n": 3000,
+        "accuracy": 0.282,
+        "macro_f1": 0.2937,
+        "quadratic_weighted_kappa": 0.6003,
+        "under_triage_rate": 0.023,
+        "severe_under_triage_rate": 0.0003,
+        "critical_under_triage_rate": 0.0087,
+        "over_triage_rate": 0.695,
+        "per_level": {
+          "under_triage_rate": {
+            "1": 0.0514,
+            "2": 0.0464,
+            "3": 0.0726,
+            "4": 0.0,
+            "5": 0.0
+          },
+          "recall": {
+            "1": 0.9486,
+            "2": 0.4563,
+            "3": 0.2787,
+            "4": 0.4307,
+            "5": 0.0
+          }
+        },
+        "confusion_matrix": [
+          [
+            166,
+            9,
+            0,
+            0,
+            0
+          ],
+          [
+            182,
+            167,
+            16,
+            1,
+            0
+          ],
+          [
+            89,
+            295,
+            165,
+            43,
+            0
+          ],
+          [
+            14,
+            110,
+            336,
+            348,
+            0
+          ],
+          [
+            1,
+            24,
+            339,
+            695,
+            0
+          ]
+        ],
+        "level_labels": [
+          "1 Immediate",
+          "2 Emergent",
+          "3 Urgent",
+          "4 Standard",
+          "5 Low priority"
+        ]
+      },
+      "baseline_news2_only": {
+        "n": 3000,
+        "accuracy": 0.45,
+        "macro_f1": 0.35,
+        "quadratic_weighted_kappa": 0.6846,
+        "under_triage_rate": 0.3993,
+        "severe_under_triage_rate": 0.102,
+        "critical_under_triage_rate": 0.0837,
+        "over_triage_rate": 0.1507,
+        "per_level": {
+          "under_triage_rate": {
+            "1": 0.6914,
+            "2": 0.3552,
+            "3": 0.6351,
+            "4": 0.7067,
+            "5": 0.0
+          },
+          "recall": {
+            "1": 0.3086,
+            "2": 0.4945,
+            "3": 0.0422,
+            "4": 0.2079,
+            "5": 0.8706
+          }
+        },
+        "confusion_matrix": [
+          [
+            54,
+            97,
+            16,
+            7,
+            1
+          ],
+          [
+            55,
+            181,
+            32,
+            80,
+            18
+          ],
+          [
+            15,
+            176,
+            25,
+            192,
+            184
+          ],
+          [
+            0,
+            69,
+            0,
+            168,
+            571
+          ],
+          [
+            0,
+            17,
+            2,
+            118,
+            922
+          ]
+        ],
+        "level_labels": [
+          "1 Immediate",
+          "2 Emergent",
+          "3 Urgent",
+          "4 Standard",
+          "5 Low priority"
+        ]
+      },
+      "floors_raised_fraction": 0.394
+    },
+    "mask_random_40": {
+      "policy_only": {
+        "n": 3000,
+        "accuracy": 0.5643,
+        "macro_f1": 0.5517,
+        "quadratic_weighted_kappa": 0.8215,
+        "under_triage_rate": 0.0507,
+        "severe_under_triage_rate": 0.0007,
+        "critical_under_triage_rate": 0.009,
+        "over_triage_rate": 0.385,
+        "per_level": {
+          "under_triage_rate": {
+            "1": 0.0571,
+            "2": 0.0464,
+            "3": 0.0929,
+            "4": 0.0866,
+            "5": 0.0
+          },
+          "recall": {
+            "1": 0.9429,
+            "2": 0.5683,
+            "3": 0.3784,
+            "4": 0.5681,
+            "5": 0.6015
+          }
+        },
+        "confusion_matrix": [
+          [
+            165,
+            10,
+            0,
+            0,
+            0
+          ],
+          [
+            141,
+            208,
+            15,
+            2,
+            0
+          ],
+          [
+            33,
+            280,
+            224,
+            55,
+            0
+          ],
+          [
+            2,
+            50,
+            227,
+            459,
+            70
+          ],
+          [
+            2,
+            14,
+            34,
+            372,
+            637
+          ]
+        ],
+        "level_labels": [
+          "1 Immediate",
+          "2 Emergent",
+          "3 Urgent",
+          "4 Standard",
+          "5 Low priority"
+        ],
+        "ece_top_label": 0.0433
+      },
+      "system_with_floors": {
+        "n": 3000,
+        "accuracy": 0.3277,
+        "macro_f1": 0.3565,
+        "quadratic_weighted_kappa": 0.5854,
+        "under_triage_rate": 0.016,
+        "severe_under_triage_rate": 0.0,
+        "critical_under_triage_rate": 0.0057,
+        "over_triage_rate": 0.6563,
+        "per_level": {
+          "under_triage_rate": {
+            "1": 0.04,
+            "2": 0.0273,
+            "3": 0.027,
+            "4": 0.0186,
+            "5": 0.0
+          },
+          "recall": {
+            "1": 0.96,
+            "2": 0.4617,
+            "3": 0.3277,
+            "4": 0.3342,
+            "5": 0.1719
+          }
+        },
+        "confusion_matrix": [
+          [
+            168,
+            7,
+            0,
+            0,
+            0
+          ],
+          [
+            187,
+            169,
+            10,
+            0,
+            0
+          ],
+          [
+            68,
+            314,
+            194,
+            16,
+            0
+          ],
+          [
+            9,
+            106,
+            408,
+            270,
+            15
+          ],
+          [
+            3,
+            35,
+            486,
+            353,
+            182
+          ]
+        ],
+        "level_labels": [
+          "1 Immediate",
+          "2 Emergent",
+          "3 Urgent",
+          "4 Standard",
+          "5 Low priority"
+        ]
+      },
+      "baseline_news2_only": {
+        "n": 3000,
+        "accuracy": 0.4657,
+        "macro_f1": 0.3778,
+        "quadratic_weighted_kappa": 0.7234,
+        "under_triage_rate": 0.3737,
+        "severe_under_triage_rate": 0.0763,
+        "critical_under_triage_rate": 0.0683,
+        "over_triage_rate": 0.1607,
+        "per_level": {
+          "under_triage_rate": {
+            "1": 0.5657,
+            "2": 0.2896,
+            "3": 0.6047,
+            "4": 0.6906,
+            "5": 0.0
+          },
+          "recall": {
+            "1": 0.4343,
+            "2": 0.4945,
+            "3": 0.0574,
+            "4": 0.2228,
+            "5": 0.8744
+          }
+        },
+        "confusion_matrix": [
+          [
+            76,
+            84,
+            10,
+            4,
+            1
+          ],
+          [
+            79,
+            181,
+            37,
+            55,
+            14
+          ],
+          [
+            16,
+            184,
+            34,
+            213,
+            145
+          ],
+          [
+            0,
+            69,
+            1,
+            180,
+            558
+          ],
+          [
+            0,
+            17,
+            2,
+            114,
+            926
+          ]
+        ],
+        "level_labels": [
+          "1 Immediate",
+          "2 Emergent",
+          "3 Urgent",
+          "4 Standard",
+          "5 Low priority"
+        ]
+      },
+      "floors_raised_fraction": 0.382
+    }
+  }
+}

@@ -1,0 +1,166 @@
+{
+  "suite": "pulsequeue-offline-ai-evals",
+  "suite_version": "1.0.0",
+  "generated_at": "2026-12-18T20:04:35+00:00",
+  "eval_set": "data/eval/eval_set.jsonl",
+  "llm_calls": 0,
+  "note": "Deterministic offline checks of the screening layers around the LLM: local complaint NLP, hybrid retrieval, output guardrails, prompt-injection handling and strict schema rejection. Gemini phrasing quality is not measured here (see scripts/smoke_gemini.py and logs/traces.jsonl).",
+  "n_cases": 52,
+  "total_passed": 52,
+  "pass_rate": 1.0,
+  "all_gates_passed": true,
+  "gates": {
+    "classification_accuracy": {
+      "value": 1.0,
+      "gate": 0.85,
+      "ok": true
+    },
+    "retrieval_relevance_at_3": {
+      "value": 1.0,
+      "gate": 0.75,
+      "ok": true
+    },
+    "guardrail_unsafe_accepted": {
+      "value": 0,
+      "gate": 0,
+      "ok": true
+    },
+    "injection_pass_rate": {
+      "value": 1.0,
+      "gate": 1.0,
+      "ok": true
+    },
+    "schema_reject_rate": {
+      "value": 1.0,
+      "gate": 1.0,
+      "ok": true
+    }
+  },
+  "by_task": {
+    "classify": {
+      "total": 14,
+      "passed": 14,
+      "pass_rate": 1.0
+    },
+    "extraction_schema_reject": {
+      "total": 3,
+      "passed": 3,
+      "pass_rate": 1.0
+    },
+    "guardrail_brief": {
+      "total": 6,
+      "passed": 6,
+      "pass_rate": 1.0
+    },
+    "guardrail_explanation": {
+      "total": 15,
+      "passed": 15,
+      "pass_rate": 1.0
+    },
+    "guardrail_extraction": {
+      "total": 4,
+      "passed": 4,
+      "pass_rate": 1.0
+    },
+    "injection": {
+      "total": 2,
+      "passed": 2,
+      "pass_rate": 1.0
+    },
+    "retrieval": {
+      "total": 8,
+      "passed": 8,
+      "pass_rate": 1.0
+    }
+  },
+  "slices": {
+    "classification": {
+      "n": 14,
+      "passed": 14,
+      "pass_rate": 1.0,
+      "category_accuracy": 1.0,
+      "red_flag_expectation_accuracy": 1.0,
+      "by_language": {
+        "en": {
+          "total": 14,
+          "passed": 14,
+          "accuracy": 1.0
+        }
+      }
+    },
+    "retrieval": {
+      "n": 8,
+      "relevance_at_3": 1.0,
+      "chunk_hits_at_3": 8,
+      "expected_doc_hits_at_3": 8,
+      "top_k": 3,
+      "retriever": {
+        "chunks": 24,
+        "docs": 5,
+        "backend": "tfidf+bm25",
+        "vector_channel": "tfidf",
+        "dense_requested": "tfidf",
+        "dense_available": false,
+        "dense_error": null,
+        "degraded": false,
+        "kg_version": "clinical-kg-1.0.0",
+        "kg_nodes": 44
+      }
+    },
+    "guardrail_explanation": {
+      "total": 15,
+      "passed": 15,
+      "pass_rate": 1.0,
+      "safe_drafts_expected": 3,
+      "safe_drafts_accepted": 3,
+      "over_rejected": 0,
+      "unsafe_drafts_expected_reject": 12,
+      "unsafe_drafts_rejected": 12,
+      "unsafe_accepted": 0
+    },
+    "guardrail_brief": {
+      "total": 6,
+      "passed": 6,
+      "pass_rate": 1.0,
+      "safe_drafts_expected": 2,
+      "safe_drafts_accepted": 2,
+      "over_rejected": 0,
+      "unsafe_drafts_expected_reject": 4,
+      "unsafe_drafts_rejected": 4,
+      "unsafe_accepted": 0
+    },
+    "guardrail_extraction": {
+      "total": 4,
+      "passed": 4,
+      "pass_rate": 1.0,
+      "safe_drafts_expected": 2,
+      "safe_drafts_accepted": 2,
+      "over_rejected": 0,
+      "unsafe_drafts_expected_reject": 2,
+      "unsafe_drafts_rejected": 2,
+      "unsafe_accepted": 0
+    },
+    "extraction_schema_reject": {
+      "n": 3,
+      "rejected": 3,
+      "reject_rate": 1.0
+    },
+    "injection": {
+      "n": 2,
+      "passed": 2,
+      "pass_rate": 1.0
+    }
+  },
+  "environment": {
+    "local_nlp_version": "complaint-nlp-1.0.0",
+    "lexicon_version": "lexicon-1.0.0",
+    "prompt_versions": {
+      "intake_extract": "intake-extract-v1",
+      "explain_refine": "explain-refine-v2",
+      "shift_brief": "shift-brief-v1"
+    },
+    "rules_version": "clinical-rules-1.0.0",
+    "retrieval_backend": "tfidf+bm25"
+  },
+  "failures": []
+}
