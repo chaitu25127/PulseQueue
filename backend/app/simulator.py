@@ -23,7 +23,6 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .clinical import thresholds as T
 from .db import new_uuid, now_iso
 from .errors import ServiceError
 

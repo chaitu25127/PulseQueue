@@ -5,7 +5,7 @@ length, no forbidden diagnosis/drug phrasing). If anything is wrong the node fal
 back to a minimal safe sentence and flags it; nothing unsafe is ever published."""
 from __future__ import annotations
 
-from ...ai.guardrails import LEN_MAX, LEN_MIN, check_explanation
+from ...ai.guardrails import LEN_MAX, LEN_MIN
 from ...clinical.urgency import urgency_label
 from ..context import AppContext
 from ..state import PipelineState, merge_flags
@@ -16,7 +16,6 @@ _SAFE_FALLBACK = "Priority {label}: clinician review required."
 async def guardrail_check(state: PipelineState, rt: AppContext) -> dict:
     explanation = dict(state["explanation"])
     floors = state["floors"]
-    lang = explanation.get("lang", "en")
     final = str(explanation.get("final") or "")
     degraded: list[str] = []
     quality: list[str] = []

@@ -11,7 +11,7 @@ import numpy as np
 
 from ..clinical.urgency import urgency_label
 from .decision import decision_from_proba
-from .features import FEATURE_COLUMNS, feature_label
+from .features import feature_label
 
 
 class UrgencyPredictor:

@@ -22,7 +22,7 @@ Everything is synthetic; say the disclaimer once at the top.
 
 ## Optional B-roll / cutaways (if time)
 
-- `/model-card.html` — honest metrics: 3.4 % under-triage vs 30.8 % NEWS2 baseline, and the
+- README honest-results table: 3.4 % under-triage vs 30.8 % NEWS2 baseline, and the
   deliberate 42.6 % over-triage trade-off.
 - Terminal: `python -m pytest -q` → **130 passed**; `python -m scripts.run_evals` → **52/52**.
 - `docs/ARCHITECTURE.md` ASCII diagram for 2 seconds while narrating "one FastAPI process,

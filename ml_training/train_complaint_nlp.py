@@ -13,7 +13,6 @@ import random
 from pathlib import Path
 
 import joblib
-import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, classification_report, f1_score
@@ -22,7 +21,6 @@ from sklearn.model_selection import train_test_split
 from backend.app.ai.lexicon import (
     CATEGORY_PHRASES,
     LANG_GROUPS,
-    LANG_GROUP_TO_LANG,
     LEXICON_VERSION,
     PREFIXES,
     SUFFIXES,

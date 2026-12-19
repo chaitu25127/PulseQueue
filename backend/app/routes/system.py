@@ -1,14 +1,12 @@
-"""Health, model card, mode toggle and trace-tail endpoints."""
+"""Health, mode toggle and trace-tail endpoints."""
 from __future__ import annotations
-
-from typing import Optional
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
 from ..config import APP_NAME, APP_VERSION
 from ..db import now_iso
-from ..service import PIPELINE_NODES
+from ..pipeline.graph import PIPELINE_NODES
 
 router = APIRouter(tags=["system"])
 
@@ -45,12 +43,6 @@ async def health(request: Request) -> dict:
         "demo_mode": bool(service.settings.demo_mode),
         "pipeline": {"engine": "LangGraph StateGraph", "nodes": PIPELINE_NODES},
     }
-
-
-@router.get("/api/model-card")
-async def model_card(request: Request) -> dict:
-    service = request.app.state.service
-    return service.get_model_card()
 
 
 @router.post("/api/system/gemini-outage")

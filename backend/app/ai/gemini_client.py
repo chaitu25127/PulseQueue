@@ -16,7 +16,7 @@ from typing import Any, Optional, Type
 from pydantic import BaseModel, ValidationError
 
 from ..config import Settings
-from ..observability import HealthTracker, Tracer, _now_iso
+from ..observability import HealthTracker, Tracer
 
 
 class GeminiError(Exception):

@@ -113,7 +113,7 @@ def smoke(base_url: str) -> bool:
         except Exception as exc:  # noqa: BLE001
             print(f"  [FAIL] GET {path} -> {exc}")
             ok = False
-    for path in ("/", "/model-card.html", "/styles.css", "/app.js"):
+    for path in ("/", "/styles.css", "/app.js"):
         try:
             req = urllib.request.Request(base_url + path, headers={"User-Agent": "PulseQueue-deploy/1.0"})
             with urllib.request.urlopen(req, timeout=30) as resp:

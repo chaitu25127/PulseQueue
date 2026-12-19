@@ -111,8 +111,8 @@ grounded in pre-computed evidence, (c) drafts a shift brief. Ranking is
 
 ## Honest results (synthetic holdout, n = 3 000 — **not** clinical validation)
 
-Full tables: [`reports/metrics.json`](reports/metrics.json), model card:
-[`MODEL_CARD.md`](MODEL_CARD.md) and the in-app `/model-card.html`.
+Full tables: [`reports/metrics.json`](reports/metrics.json) and
+[`reports/complaint_nlp_metrics.json`](reports/complaint_nlp_metrics.json).
 
 | System | Accuracy | Under-triage | Severe under | Over-triage |
 | --- | --- | --- | --- | --- |
@@ -230,28 +230,26 @@ python scripts/deploy_hf.py            # → https://<your-username>-pulsequeue.
 ## Repository map
 
 ```
-backend/app/          FastAPI service: routes/, service.py, pipeline/ (LangGraph nodes),
-                      clinical/ (NEWS2, qSOFA, safety floors), ml/ (predictor + artifacts),
-                      ai/ (local NLP, guardrails, prompts, templates, Gemini client),
+backend/app/          FastAPI service: routes/, service.py (orchestration), snapshots.py,
+                      briefing.py, pipeline/ (LangGraph nodes), clinical/ (NEWS2, qSOFA,
+                      safety floors), ml/ (predictor + artifacts), ai/ (local NLP,
+                      guardrails, prompts, templates, Gemini client),
                       rag/ (retriever + knowledge graph), db.py (hash-chained audit)
-frontend/             Vanilla HTML/JS/CSS board + model card page (no build, no CDN)
+frontend/             Vanilla HTML/JS/CSS board (no build, no CDN)
 data/                 Synthetic seed cohort, protocols, KG, 91-case eval set
 ml_training/          Cohort generator + retraining scripts (all synthetic)
-scripts/              run_evals, smoke_gemini, make_demo_cohort
+scripts/              run_evals, smoke_gemini, make_demo_cohort, deploy_hf
 tests/                130 tests (pytest)
-reports/              metrics.json, eval_report.json, training logs
+reports/              metrics.json, eval_report.json, complaint_nlp_metrics.json
 docs/                 ARCHITECTURE.md, SAFETY_CASE.md, DEMO_SCRIPT.md
-MODEL_CARD.md         Model card (mirrors /model-card.html)
-SUBMISSION_CHECKLIST.md  Hackathon submission steps
 ```
 
 ## Documentation
 
+- [`PROJECT_EXPLANATION.md`](PROJECT_EXPLANATION.md) — plain-language, file-by-file walkthrough
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — data model, pipeline, WS events, degraded mode
 - [`docs/SAFETY_CASE.md`](docs/SAFETY_CASE.md) — hazards → controls → tests mapping
-- [`MODEL_CARD.md`](MODEL_CARD.md) — intended use, metrics, limitations
 - [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) — 2–3 minute video shot list
-- [`SUBMISSION_CHECKLIST.md`](SUBMISSION_CHECKLIST.md) — forms, portal, video, deadline
 
 ## Security & data notes
 
@@ -262,4 +260,4 @@ SUBMISSION_CHECKLIST.md  Hackathon submission steps
   the whole chain and returns the head hash.
 - Synthetic patients are labelled `simulated: true` and `source: seed_demo | surge | intake`.
 
-**Rotate your Gemini API key after the hackathon** — it was pasted into chat during setup.
+Keep `.env` local only, and rotate the Gemini API key if it is ever exposed.

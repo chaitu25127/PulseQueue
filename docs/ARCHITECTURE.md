@@ -7,7 +7,7 @@ Research prototype. Synthetic data only. Not a medical device.
 A **single FastAPI process** serves three things from one origin:
 
 1. **REST API** (`/api/*`) — every mutating action (intake, reading, override, simulator),
-   every read (queue, patient detail, audit, traces, health, model card).
+   every read (queue, patient detail, audit, traces, health).
 2. **WebSocket** (`/ws`) — live board updates; reconnect-safe because every connection starts
    with a complete versioned snapshot.
 3. **Static frontend** (`/`) — vanilla HTML/JS/CSS, no build step, no external CDNs, so the
@@ -209,5 +209,5 @@ Every failure is `{"detail": {"code", "message", "errors"?}}`:
 | Demo cohort | `demo-cohort-1.1.0` |
 | Offline eval suite | `pulsequeue-offline-ai-evals 1.0.0` |
 
-Versions are embedded in `/api/health`, `/api/model-card` and every audit `service_started`
-event so a screenshot can always be tied to the exact rules that produced it.
+Versions are embedded in `/api/health` and every audit `service_started` event so a
+screenshot can always be tied to the exact rules that produced it.

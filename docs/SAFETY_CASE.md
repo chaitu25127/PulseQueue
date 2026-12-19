@@ -41,7 +41,7 @@ visible on screen, and every decision remains reconstructable from an append-onl
 | H9 | Model artifact missing/corrupt at boot | `UrgencyPredictor` load wrapped; failure → deterministic rule scorer + `model.error` in `/api/health` + audit/trace flag (never a crash, never a silent default) | `test_ml_metrics.py` (artifact/consistency), health assertions in `test_api_service.py` |
 | H10 | Retrieval backend unavailable | Default BM25+TF-IDF hybrid needs no network/torch; dense failure falls back and reports `degraded` honestly in `/api/health` | `test_ai_layers.py` retriever tests, eval suite `retrieval` R@3 = 1.0 |
 | H11 | A surge or reset corrupts the demo mid-presentation | Surge is bounded and idempotent (`409 surge_running` while active, `409 surge_batches_exhausted` after 4 batches / 160 patients); reset cancels runs, wipes synthetic tables, **recreates triggers**, starts a fresh chain with a `demo_reset` genesis entry and makes all 4 batches available again | `test_api_service.py::test_surge…`, `::test_reset_wipes_state…` |
-| H12 | Users mistake the prototype for a validated product | Disclaimer constant rendered in UI footer, WS snapshot, API description, model card, README, and (planned) video | `test_api_service.py` (`snap["disclaimer"] == DISCLAIMER`), `test_model_card…` |
+| H12 | Users mistake the prototype for a validated product | Disclaimer constant rendered in UI footer, WS snapshot, API description and README, plus the prototype badge in the top bar | `test_api_service.py` (`snap["disclaimer"] == DISCLAIMER`, root page disclaimer text) |
 
 ## 4. The ranking chain (defense in depth)
 
@@ -72,7 +72,7 @@ staff override (+ mandatory reason, pinned)  → queue order
 - Local complaint classifier trained on template-generated synthetic phrasing — real-world
   free text would need external validation.
 - Accuracy on synthetic labels is not a safety claim; the honest headline is the
-  under-triage/over-triage trade-off table in `MODEL_CARD.md`.
+  under-triage/over-triage trade-off table in `README.md` and `reports/metrics.json`.
 - Staff remain the decision-makers; the UI states this on every screen.
 
 ## 6. Test evidence map

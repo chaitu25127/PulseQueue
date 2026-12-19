@@ -22,6 +22,12 @@ from .nodes.structure import structure_complaint
 from .nodes.validate import validate_intake
 from .state import PipelineState
 
+# Single source of truth for the pipeline node order (also reported by /api/health).
+PIPELINE_NODES = [
+    "validate_intake", "structure_complaint", "build_features", "score_risk",
+    "retrieve_evidence", "explain", "guardrail_check", "publish_score",
+]
+
 
 class TriagePipeline:
     """Compiled LangGraph graph with an in-memory checkpointer (thread_id=patient_id)."""

@@ -1,5 +1,6 @@
-"""Application service: runtime wiring, triage orchestration, snapshots,
-overrides, audit, shift brief and model-card endpoints.
+"""Application service: runtime wiring, triage orchestration, overrides, audit
+and demo controls. Read-side snapshot and shift-brief assembly live in
+`snapshots.py` and `briefing.py`.
 
 Safety-critical boundaries enforced here:
   * intake / readings are validated deterministically BEFORE anything is recorded
@@ -10,23 +11,17 @@ Safety-critical boundaries enforced here:
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import time
 from collections import deque
-from pathlib import Path
 from typing import Any
 
-from .ai.gemini_client import GeminiClient, GeminiError
-from .ai.guardrails import check_brief
-from .ai.prompts import (
-    BRIEF_PROMPT_VERSION, BRIEF_SYSTEM_PROMPT, EXPLAIN_PROMPT_VERSION, INTAKE_PROMPT_VERSION,
-    build_brief_user_prompt,
-)
+from .ai.gemini_client import GeminiClient
+from .briefing import build_brief as _build_brief
 from .clinical import rules as R
 from .clinical import thresholds as T
-from .clinical.urgency import queue_sort_key, urgency_label, urgency_options
-from .config import APP_NAME, APP_VERSION, BASE_DIR, DISCLAIMER, Settings
+from .clinical.urgency import urgency_label
+from .config import APP_NAME, APP_VERSION, BASE_DIR, Settings
 from .db import Database, new_uuid, now_iso
 from .errors import ServiceError
 from .ml.predictor import UrgencyPredictor
@@ -35,23 +30,12 @@ from .pipeline.context import AppContext
 from .pipeline.graph import TriagePipeline
 from .pipeline.state import build_initial_state
 from .rag.retriever import HybridRetriever, build_default_retriever
-from .schemas import IntakeIn, OverrideClearIn, OverrideIn, ReadingIn, ShiftBriefOut
+from .schemas import IntakeIn, OverrideClearIn, OverrideIn, ReadingIn
 from .simulator import Simulator, _deteriorate_vitals
+from .snapshots import build_queue_item, build_snapshot as _build_snapshot
 from .ws import ConnectionManager
 
 log = logging.getLogger("pulsequeue.service")
-
-PIPELINE_NODES = [
-    "validate_intake", "structure_complaint", "build_features", "score_risk",
-    "retrieve_evidence", "explain", "guardrail_check", "publish_score",
-]
-
-
-def _read_json(path: Path) -> Any | None:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return None
 
 
 class PulseQueueService:
@@ -201,154 +185,10 @@ class PulseQueueService:
     # ------------------------------------------------------------------ snapshot building
     @staticmethod
     def _build_item(patient: dict[str, Any], score: dict[str, Any], latest_override: dict[str, Any] | None) -> dict[str, Any]:
-        payload = score.get("payload") or {}
-        active = latest_override if (latest_override and latest_override.get("action") == "override") else None
-        expl = payload.get("explanation") or {}
-        clin = payload.get("clinical") or {}
-        trend = payload.get("trend") or {}
-        floors = payload.get("floors") or {}
-        ext = payload.get("extraction") or {}
-        model = payload.get("model") or {}
-        quality = payload.get("quality") or {}
-        scores_now = int(score["machine_urgency"])
-        effective = int(active["new_urgency"]) if active is not None else scores_now
-        red_flags = list(ext.get("red_flags") or [])
-        missing_core = list(clin.get("missing_core") or [])
-        override = None
-        if active is not None:
-            override = {
-                "override_id": active["override_id"], "new_urgency": int(active["new_urgency"]),
-                "new_label": urgency_label(int(active["new_urgency"])), "reason": active["reason"],
-                "actor": active["actor"], "created_at": active["created_at"],
-                "pin_to_top": bool(active["pin_to_top"]),
-            }
-        return {
-            "patient_id": patient["patient_id"],
-            "label": patient.get("label") or patient["patient_id"],
-            "age": patient["age"], "sex": patient["sex"],
-            "complaint_text": patient["complaint_text"],
-            "complaint_lang": patient.get("complaint_lang") or "auto",
-            "complaint_category": ext.get("category"),
-            "complaint_category_label": ext.get("category_label"),
-            "category_source": ext.get("category_source"),
-            "arrival_at": patient["arrival_at"],
-            "source": patient.get("source"),
-            "simulated": bool(patient.get("simulated")),
-            "display_label": patient.get("display_label"),
-            # priority
-            "effective_urgency": effective,
-            "effective_label": urgency_label(effective),
-            "machine_urgency": scores_now,
-            "machine_label": urgency_label(scores_now),
-            "model_suggestion": int(score["model_suggestion"]),
-            "model_suggestion_label": urgency_label(int(score["model_suggestion"])),
-            "ml_level": model.get("ml_level"),
-            "override_active": active is not None,
-            "override": override,
-            "pinned": bool(active and active.get("pin_to_top")),
-            # explanation
-            "reason": expl.get("final"),
-            "reason_template": expl.get("template"),
-            "reason_lang": expl.get("lang", "en"),
-            "reason_source": expl.get("source"),
-            "citations": list(expl.get("citations") or []),
-            "llm_mode": (payload.get("llm_policy") or {}).get("mode"),
-            "degraded": bool(payload.get("degraded")),
-            "degraded_reasons": list(payload.get("degraded_reasons") or []),
-            "quality_flags": list(quality.get("flags") or []),
-            "confirm_with_patient": bool(quality.get("confirm_with_patient")),
-            "red_flags": red_flags,
-            "red_flag_labels": [T.HUMAN_LABELS.get(r, r) for r in red_flags],
-            # clinical context
-            "news2": clin.get("news2"),
-            "qsofa": clin.get("qsofa"),
-            "critical_vitals": list(clin.get("critical_vitals") or []),
-            "missing_core": missing_core,
-            "missing_core_count": len(missing_core),
-            "completeness": clin.get("completeness"),
-            "deteriorating": bool(trend.get("deteriorating")),
-            "trend_summary": trend.get("change_summary"),
-            "trend_changes": list(trend.get("changes") or []),
-            "floors": {
-                "raised": bool(floors.get("raised")),
-                "applied": [str(t.get("rule")) for t in (floors.get("applied") or [])],
-                "triggered": [str(t.get("rule")) for t in (floors.get("triggered") or [])],
-                "floor_level": floors.get("floor_level"),
-            },
-            # model signals
-            "expected_level": model.get("expected_level"),
-            "uncertainty": model.get("uncertainty"),
-            "probability_next_more_urgent": model.get("probability_next_more_urgent"),
-            "top_factors": list(model.get("top_factors") or []),
-            # provenance
-            "alert": payload.get("alert"),
-            "score_event_id": score["event_id"],
-            "score_seq": int(score["seq"]),
-            "reading_seq": (payload.get("reading") or {}).get("seq"),
-            "scored_at": score["created_at"],
-            "trace_id": payload.get("trace_id"),
-            "model_version": payload.get("model_version"),
-            "rules_version": payload.get("rules_version"),
-        }
+        return build_queue_item(patient, score, latest_override)
 
     def build_snapshot(self) -> dict[str, Any]:
-        patients = self.db.list_patients()
-        scores = self.db.latest_score_events_for_all()
-        overrides = self.db.latest_overrides_for_all()
-        items: list[dict[str, Any]] = []
-        for p in patients:
-            sc = scores.get(p["patient_id"])
-            if sc is None:
-                continue
-            items.append(self._build_item(p, sc, overrides.get(p["patient_id"])))
-        items.sort(key=queue_sort_key)
-        for rank, it in enumerate(items, start=1):
-            it["rank"] = rank
-
-        by_eff = {str(k): 0 for k in (1, 2, 3, 4, 5)}
-        by_machine = {str(k): 0 for k in (1, 2, 3, 4, 5)}
-        for it in items:
-            by_eff[str(int(it["effective_urgency"]))] += 1
-            by_machine[str(int(it["machine_urgency"]))] += 1
-        counts = {
-            "total": len(items),
-            "by_effective_urgency": by_eff,
-            "by_machine_urgency": by_machine,
-            "override_active": sum(1 for it in items if it["override_active"]),
-            "pinned": sum(1 for it in items if it["pinned"]),
-            "deteriorating": sum(1 for it in items if it["deteriorating"]),
-            "degraded": sum(1 for it in items if it["degraded"]),
-            "confirm_with_patient": sum(1 for it in items if it["confirm_with_patient"]),
-            "missing_core_any": sum(1 for it in items if it["missing_core_count"] > 0),
-            "red_flag_patients": sum(1 for it in items if it["red_flags"]),
-            "floors_raised": sum(1 for it in items if (it.get("floors") or {}).get("raised")),
-        }
-        mode = self.tracker.mode()
-        mode["llm_force_down"] = bool(self.rt.llm_force_down)
-        mode["retrieval"] = (
-            {"backend": self.retriever.backend, "degraded": self.retriever.degraded,
-             "dense_error": self.retriever.dense_error}
-            if self.retriever is not None else {"backend": "unavailable", "degraded": False, "error": self.retriever_error}
-        )
-        return {
-            "type": "snapshot",
-            "app": APP_NAME, "version": APP_VERSION, "disclaimer": DISCLAIMER,
-            "server_time": now_iso(),
-            "queue_version": self.db.queue_version(),
-            "demo_mode": bool(self.settings.demo_mode),
-            "mode": mode,
-            "urgency_scale": urgency_options(),
-            "queue": items,
-            "counts": counts,
-            "alerts": list(self.alerts),
-            "surge": self.simulator.state(),
-            "simulator_defaults": {
-                "real_seconds": float(self.settings.simulator_default_real_seconds),
-                "featured_gemini": int(self.settings.simulator_default_featured_gemini),
-            },
-            "seeding": self.seeding(),
-            "pipeline": {"engine": "LangGraph StateGraph", "nodes": PIPELINE_NODES},
-        }
+        return _build_snapshot(self)
 
     def get_queue(self) -> dict[str, Any]:
         return self.build_snapshot()
@@ -691,100 +531,8 @@ class PulseQueueService:
         return self.db.verify_audit_chain()
 
     # ------------------------------------------------------------------ shift brief
-    @staticmethod
-    def _brief_facts(snap: dict[str, Any]) -> dict[str, Any]:
-        c = snap["counts"]
-        surge = snap.get("surge") or {}
-        return {
-            "queue_total": int(c["total"]),
-            "priority_labels": {f"P{k}": urgency_label(k) for k in (1, 2, 3, 4, 5)},
-            "by_priority": {f"P{k}": int(c["by_effective_urgency"][str(k)]) for k in (1, 2, 3, 4, 5)},
-            # pre-computed sums so a grounded brief never needs to derive numbers itself
-            "priority_sums": {
-                "immediate_or_emergent": int(c["by_effective_urgency"]["1"]) + int(c["by_effective_urgency"]["2"]),
-                "urgent_or_higher": int(c["by_effective_urgency"]["1"]) + int(c["by_effective_urgency"]["2"]) + int(c["by_effective_urgency"]["3"]),
-                "standard_or_low": int(c["by_effective_urgency"]["4"]) + int(c["by_effective_urgency"]["5"]),
-            },
-            "machine_priorities": {f"P{k}": int(c["by_machine_urgency"][str(k)]) for k in (1, 2, 3, 4, 5)},
-            "with_worsening_trend": int(c["deteriorating"]),
-            "staff_overrides_active": int(c["override_active"]),
-            "with_core_vitals_missing": int(c["missing_core_any"]),
-            "with_red_flags": int(c["red_flag_patients"]),
-            "need_confirmation": int(c["confirm_with_patient"]),
-            "scores_flagged_degraded": int(c["degraded"]),
-            "mode_degraded": bool((snap.get("mode") or {}).get("degraded")),
-            "surge_status": surge.get("status"),
-            "surge_arrived": int(surge.get("arrived", 0)),
-            "surge_total": int(surge.get("total", 0)),
-            "surge_minute": float(surge.get("sim_minute", 0.0)),
-            "synthetic_patients_only": True,
-        }
-
-    @staticmethod
-    def _template_brief(facts: dict[str, Any]) -> str:
-        bp = facts["by_priority"]
-        parts = [
-            f"{facts['queue_total']} patients are in the queue: "
-            f"{bp['P1']} Immediate, {bp['P2']} Emergent, {bp['P3']} Urgent, {bp['P4']} Standard, {bp['P5']} Low priority.",
-            f"{facts['with_worsening_trend']} have a worsening trend, {facts['staff_overrides_active']} staff override(s) are active, "
-            f"and {facts['with_core_vitals_missing']} still have core vitals missing.",
-            "All patients are synthetic; staff make every clinical decision.",
-        ]
-        if facts.get("surge_status") == "running":
-            parts.insert(2, f"Surge simulation running: {facts['surge_arrived']} of {facts['surge_total']} simulated arrivals registered.")
-        return " ".join(parts)
-
     async def build_brief(self) -> dict[str, Any]:
-        self._brief_seq += 1
-        trace_id = f"br-{self._brief_seq:04d}"
-        snap = self.build_snapshot()
-        facts = self._brief_facts(snap)
-        template = self._template_brief(facts)
-        base = {
-            "brief_id": trace_id, "facts": facts, "template": template, "prompt_version": BRIEF_PROMPT_VERSION,
-            "generated_at": now_iso(), "latency_ms": None, "guardrail": {"checked": True, "passed": True, "violations": []},
-            "degraded_reasons": [], "degraded": False,
-        }
-        gemini_down = bool(self.tracker.mode()["gemini"]["state"] == "unavailable" or self.rt.llm_force_down)
-        if not self.rt.llm_allowed("live"):
-            base.update(summary=template, source="template_local", degraded=gemini_down,
-                        degraded_reasons=["gemini_unavailable"] if gemini_down else [])
-            return base
-        try:
-            call = await self.gemini.generate_structured(
-                system=BRIEF_SYSTEM_PROMPT, user=build_brief_user_prompt(facts), schema_cls=ShiftBriefOut,
-                prompt_version=BRIEF_PROMPT_VERSION, temperature=0.1, max_output_tokens=240,
-                trace_kind="shift_brief", trace_id=trace_id, tracer=self.tracer,
-            )
-            out: ShiftBriefOut = call.parsed
-            gr = check_brief(out.summary, facts)
-            # The template's own grounded numbers are allowed too (facts only, no free numbers)
-            base["latency_ms"] = round(call.latency_ms, 1)
-            if gr.passed:
-                base.update(summary=gr.cleaned, source="gemini",
-                            guardrail={"checked": True, "passed": True, "violations": [], "numbers_found": gr.numbers_found})
-                self.tracer.record(kind="guardrail", trace_id=trace_id, status="accepted",
-                                   data={"stage": "shift_brief", "prompt_version": BRIEF_PROMPT_VERSION})
-            else:
-                base.update(summary=template, source="template_guardrail_fallback", degraded=True,
-                            degraded_reasons=["llm_output_rejected_by_guardrail"],
-                            guardrail={"checked": True, "passed": False, "violations": gr.violations,
-                                       "rejected_excerpt": gr.cleaned[:200], "numbers_found": gr.numbers_found})
-                self.tracer.record(kind="guardrail", trace_id=trace_id, status="rejected",
-                                   data={"stage": "shift_brief", "violations": gr.violations, "rejected_excerpt": gr.cleaned[:200]})
-        except GeminiError as exc:
-            base.update(summary=template, source="template_fallback", degraded=True,
-                        degraded_reasons=["gemini_unavailable"],
-                        error={"type": exc.error_type, "message": exc.message[:160]})
-            self.tracer.record(kind="fallback", trace_id=trace_id, status="fallback",
-                               data={"stage": "shift_brief", "error_type": exc.error_type, "used": "deterministic_template"})
-        except Exception as exc:
-            base.update(summary=template, source="template_fallback", degraded=True,
-                        degraded_reasons=["gemini_unavailable"],
-                        error={"type": type(exc).__name__, "message": str(exc)[:160]})
-            self.tracer.record(kind="fallback", trace_id=trace_id, status="fallback",
-                               data={"stage": "shift_brief", "error_type": type(exc).__name__, "used": "deterministic_template"})
-        return base
+        return await _build_brief(self)
 
     # ------------------------------------------------------------------ mode / outage toggle
     async def set_gemini_outage(self, down: bool, actor: str = "operator") -> dict[str, Any]:
@@ -820,67 +568,3 @@ class PulseQueueService:
         snap = self.build_snapshot()
         await self.manager.broadcast(snap)
         return snap
-
-    # ------------------------------------------------------------------ model card
-    def get_model_card(self) -> dict[str, Any]:
-        metrics = _read_json(self.settings.artifacts_dir / "metrics.json")
-        nlp_metrics = (
-            _read_json(self.settings.artifacts_dir / "complaint_nlp_metrics.json")
-            or _read_json(BASE_DIR / "reports" / "complaint_nlp_metrics.json")
-        )
-        return {
-            "app": {"name": APP_NAME, "version": APP_VERSION, "disclaimer": DISCLAIMER},
-            "intended_use": [
-                "Research prototype and decision-support demonstration for a hospital casualty desk queue.",
-                "Synthetic data only; shows an auditable human-in-the-loop triage workflow.",
-                "Ranks queue attention levels and explains the drivers; staff make every decision.",
-            ],
-            "not_for": [
-                "Not a medical device and not clinically validated.",
-                "Must not be used for real patient care, diagnosis, or treatment decisions.",
-                "Does not diagnose, prescribe or recommend medicines or doses.",
-                "The LLM (Gemini) never ranks patients, never sees or sets the final priority, and never diagnoses.",
-            ],
-            "components": {
-                "urgency_model": {
-                    "version": self.predictor.model_version if self.predictor else None,
-                    "scorer_kind": self.predictor.scorer_kind if self.predictor else None,
-                    "feature_version": self.predictor.feature_version if self.predictor else None,
-                    "policy": self.predictor.policy if self.predictor else None,
-                    "error": self.predictor_error,
-                    "type": "HistGradientBoostingClassifier (NaN-native, class-weighted) + cost-sensitive decision policy; deterministic safety floors applied afterwards",
-                },
-                "safety_rules": {
-                    "version": T.RULES_VERSION,
-                    "floors": dict(T.FLOOR_LEVELS),
-                    "trend_thresholds": dict(T.TREND),
-                    "note": "Floors can only raise priority; they never lower it.",
-                },
-                "local_complaint_nlp": {"version": "complaint-nlp-1.0.0", "type": "char n-gram TF-IDF + logistic regression + English red-flag lexicon (fallback / cross-check)"},
-                "llm": {
-                    "provider": "Google Gemini", "model": self.settings.gemini_model,
-                    "prompt_versions": {"intake_extract": INTAKE_PROMPT_VERSION, "explain_refine": EXPLAIN_PROMPT_VERSION, "shift_brief": BRIEF_PROMPT_VERSION},
-                    "used_for": ["structuring complaint text into a controlled vocabulary", "refining a grounded one-line reason that is guardrail-checked", "drafting a shift brief from structured counts"],
-                    "never_used_for": ["ranking", "final priority", "diagnosis", "treatment"],
-                },
-                "retrieval": self.retriever.stats() if self.retriever else {"error": self.retriever_error},
-                "pipeline": {"engine": "LangGraph StateGraph (InMemorySaver, thread_id=patient_id)", "nodes": PIPELINE_NODES},
-            },
-            "urgency_scale": urgency_options(),
-            "metrics": metrics,
-            "complaint_nlp_metrics": nlp_metrics,
-            "runtime": {
-                "mode": self.tracker.mode(),
-                "langfuse": "configured" if self.tracker.langfuse_configured else "not_configured",
-                "trace_mirror": "logs/traces.jsonl",
-            },
-            "limitations": [
-                "All data and labels are synthetic; metrics are not clinical validation.",
-                "The urgency model is trained on synthetic latent-severity labels with noise; raw accuracy is not the target — under-triage is.",
-                "The deterministic safety floors deliberately trade over-triage for fewer under-triage events; most patients may be ranked more urgently than the synthetic label.",
-                "NEWS2 uses Scale 1 only; the hypercapnic respiratory failure Scale 2 is out of scope.",
-                "The local complaint classifier is trained on template-generated synthetic phrasing; real-world free text would need external validation.",
-                "No authentication/roles in this prototype; audit actor is a self-declared label.",
-                "SQLite + in-memory LangGraph checkpointer is a single-process demo deployment.",
-            ],
-        }

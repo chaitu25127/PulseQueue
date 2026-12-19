@@ -55,21 +55,8 @@
     if (!d) return "—";
     return d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
   }
-  function timeAgo(iso) {
-    const d = parseDate(iso);
-    if (!d) return "";
-    const s = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
-    if (s < 5) return "just now";
-    if (s < 60) return `${s}s ago`;
-    const m = Math.floor(s / 60);
-    if (m < 60) return `${m}m ago`;
-    const hrs = Math.floor(m / 60);
-    if (hrs < 24) return `${hrs}h ago`;
-    return `${Math.floor(hrs / 24)}d ago`;
-  }
   const fmtPct = (x) => (typeof x === "number" && Number.isFinite(x) ? `${Math.round(x * 1000) / 10}%` : "—");
   const fmtNum = (x, digits = 2) => (typeof x === "number" && Number.isFinite(x) ? x.toFixed(digits) : "—");
-  const safeFile = (s) => String(s || "").replace(/[^a-zA-Z0-9_-]/g, "_");
 
   // ------------------------------------------------------------------ domain metadata
   const PRIORITY = {

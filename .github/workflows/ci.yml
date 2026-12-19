@@ -47,9 +47,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Frontend syntax check
-        run: |
-          node --check frontend/app.js
-          node --check frontend/model-card.js
+        run: node --check frontend/app.js
 
       - name: Pytest (130 tests, offline)
         run: python -m pytest -q
@@ -111,7 +109,6 @@ jobs:
           echo
           curl -fsS http://localhost:7860/api/health | python -m json.tool | head -40
           curl -fsS -o /dev/null -w "GET /              -> %{http_code}\n" http://localhost:7860/
-          curl -fsS -o /dev/null -w "GET /model-card.html -> %{http_code}\n" http://localhost:7860/model-card.html
           curl -fsS http://localhost:7860/api/queue | python -c "import json,sys; d=json.load(sys.stdin); print('queue items:', len(d.get('queue', d.get('items', []))))"
           curl -fsS http://localhost:7860/api/audit/verify | python -c "import json,sys; d=json.load(sys.stdin); print('audit ok:', d.get('ok'), 'entries:', d.get('entries')); sys.exit(0 if d.get('ok') else 1)"
 

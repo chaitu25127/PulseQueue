@@ -10,8 +10,6 @@ from __future__ import annotations
 
 import time
 
-import pytest
-
 from backend.app.config import DISCLAIMER
 
 FULL_WORSENING = {
@@ -101,8 +99,8 @@ def test_health_reports_model_retriever_and_honest_degraded_mode(api_app):
     # Frontend is served from the same origin (no CDN dependency)
     root = client.get("/")
     assert root.status_code == 200 and "PulseQueue" in root.text
-    mc = client.get("/model-card.html")
-    assert mc.status_code == 200 and "model" in mc.text.lower()
+    assert "not a medical device" in root.text.lower()
+    assert "/app.js" in root.text
 
 
 # ---------------------------------------------------------------------------
@@ -538,29 +536,10 @@ def test_shift_brief_template_fallback_and_facts(api_app):
 
 
 # ---------------------------------------------------------------------------
-# 9. Model card + trace tail
+# 9. Trace tail
 # ---------------------------------------------------------------------------
-def test_model_card_and_trace_tail_endpoints(api_app):
+def test_trace_tail_endpoint(api_app):
     client = api_app.client
-    mc = client.get("/api/model-card").json()
-    assert mc["app"]["name"] == "PulseQueue" and mc["app"]["disclaimer"] == DISCLAIMER
-    comp = mc["components"]
-    assert comp["urgency_model"]["version"] == "urgency-hgb-1.0.1"
-    assert comp["urgency_model"]["scorer_kind"] == "raw_hgb"
-    assert comp["urgency_model"]["policy"] == {"under_cost": 4.0, "critical_under_cost": 8.0, "over_cost": 1.0}
-    assert comp["safety_rules"]["version"] == "clinical-rules-1.0.0"
-    assert "ranking" in comp["llm"]["never_used_for"]
-    assert comp["llm"]["model"] and comp["llm"]["prompt_versions"]["explain_refine"] == "explain-refine-v2"
-    assert comp["retrieval"]["backend"] == "tfidf+bm25"
-    assert comp["pipeline"]["engine"].startswith("LangGraph StateGraph")
-    metrics = mc["metrics"]
-    assert metrics["test"]["system_with_safety_floors"]["under_triage_rate"] <= 0.05
-    assert metrics["test"]["system_with_safety_floors"]["severe_under_triage_rate"] <= 0.005
-    assert mc["complaint_nlp_metrics"]["holdout_accuracy"] == 1.0
-    assert mc["runtime"]["langfuse"] == "not_configured"
-    assert any("not a medical device" in x.lower() for x in mc["not_for"])
-    assert len(mc["limitations"]) >= 5
-
     tr = client.get("/api/traces?limit=8").json()
     assert len(tr["entries"]) >= 5
     assert tr["file"].endswith("traces.jsonl")

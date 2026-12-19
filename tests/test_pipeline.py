@@ -6,8 +6,6 @@ template-only simulation mode that must never call the LLM.
 """
 from __future__ import annotations
 
-import pytest
-
 from backend.app.ai.gemini_client import GeminiCall, GeminiError
 from backend.app.schemas import ComplaintExtraction, ExplanationRefinement, ShiftBriefOut
 

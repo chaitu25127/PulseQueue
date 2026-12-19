@@ -22,14 +22,13 @@ __pycache__/
 venv/
 .pytest_cache/
 
-# Not needed at runtime (tests, training, docs render locally)
+# Not needed at runtime (tests, training, docs, generated reports are local)
 tests/
 ml_training/
 docs/
+reports/
 *.md
 !data/**/*.md
-# NOTE: reports/ IS shipped — /api/model-card falls back to
-# reports/complaint_nlp_metrics.json when the artifacts copy is absent.
 
 # OS / editors
 .vscode/
