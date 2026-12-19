@@ -64,7 +64,13 @@ def _classify_error(exc: Exception) -> dict[str, Any]:
         if m:
             status = int(m.group(1))
     first_line = " ".join(msg.split())[:180]
-    retryable = status in (429, 500, 502, 503) or "UNAVAILABLE" in msg.upper() and "503" in msg
+    upper = msg.upper()
+    retryable = (
+        status in (429, 500, 502, 503, 504)
+        or "DEADLINE_EXCEEDED" in upper
+        or "DEADLINE EXCEEDED" in upper
+        or ("UNAVAILABLE" in upper and "503" in upper)
+    )
     return {"status": status, "type": type(exc).__name__, "message": first_line, "retryable": bool(retryable)}
 
 
@@ -108,6 +114,7 @@ class GeminiClient:
         trace_id: str | None = None,
         patient_id: str | None = None,
         tracer: Tracer | None = None,
+        track_failure: bool = True,
     ) -> GeminiCall:
         """Return validated structured output or raise GeminiError. Never returns raw unsafe text."""
         if not self.available:
@@ -165,7 +172,7 @@ class GeminiClient:
                     continue
                 break
 
-        if self.tracker:
+        if self.tracker and track_failure:
             self.tracker.gemini_failure(last_info["type"], last_info["message"])
         if tracer:
             tracer.record(

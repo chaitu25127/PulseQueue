@@ -324,17 +324,47 @@ def _call_brief(client, tmp_path):
     ))
 
 
-def test_gemini_client_does_not_retry_timeout_and_marks_unavailable(tmp_path):
+def test_gemini_client_retries_timeout_once_then_marks_unavailable(tmp_path):
     tracker = HealthTracker(gemini_enabled=True, gemini_model="fake", embedding_backend="tfidf+bm25")
     client, models = _fake_gemini_client([_HttpError(504, "Deadline Exceeded")], tracker, tmp_path)
     with pytest.raises(GeminiError) as ei:
         _call_brief(client, tmp_path)
-    assert models.calls == 1, "504 gateway timeouts must not be retried"
+    assert models.calls == 2, "504 gateway timeouts get one retry"
     assert ei.value.error_type == "_HttpError"
     m = tracker.mode()
     assert m["gemini"]["state"] == "unavailable" and m["degraded"] is True
     entries = Tracer(tmp_path / "traces.jsonl").tail(5)
     assert entries[-1]["kind"] == "shift_brief" and entries[-1]["status"] == "error"
+
+
+def test_gemini_client_retries_timeout_once_then_succeeds(tmp_path):
+    tracker = HealthTracker(gemini_enabled=True, gemini_model="fake", embedding_backend="tfidf+bm25")
+    outcomes = [
+        _HttpError(504, "Deadline Exceeded"),
+        _resp(json.dumps({"summary": "12 patients are queued and 5 need immediate review."})),
+    ]
+    client, models = _fake_gemini_client(outcomes, tracker, tmp_path)
+    call = _call_brief(client, tmp_path)
+    assert models.calls == 2
+    assert isinstance(call.parsed, ShiftBriefOut)
+    m = tracker.mode()
+    assert m["gemini"]["state"] == "ok" and m["degraded"] is False
+    entries = Tracer(tmp_path / "traces.jsonl").tail(5)
+    assert entries[-1]["status"] == "ok" and entries[-1]["data"]["attempt"] == 2
+
+
+def test_gemini_client_silent_probe_failure_does_not_touch_health_counters(tmp_path):
+    tracker = HealthTracker(gemini_enabled=True, gemini_model="fake", embedding_backend="tfidf+bm25")
+    client, models = _fake_gemini_client([_HttpError(504, "Deadline Exceeded")], tracker, tmp_path)
+    with pytest.raises(GeminiError):
+        asyncio.run(client.generate_structured(
+            system="s", user="u", schema_cls=ShiftBriefOut, prompt_version="gemini-probe-v1",
+            track_failure=False,
+        ))
+    assert models.calls == 2
+    m = tracker.mode()
+    assert m["gemini"]["failure_count"] == 0
+    assert m["gemini"]["state"] == "unknown" and m["gemini"]["last_error"] is None
 
 
 def test_gemini_client_retries_once_on_429_then_succeeds(tmp_path):

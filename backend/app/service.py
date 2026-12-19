@@ -30,7 +30,7 @@ from .pipeline.context import AppContext
 from .pipeline.graph import TriagePipeline
 from .pipeline.state import build_initial_state
 from .rag.retriever import HybridRetriever, build_default_retriever
-from .schemas import IntakeIn, OverrideClearIn, OverrideIn, ReadingIn
+from .schemas import GeminiProbe, IntakeIn, OverrideClearIn, OverrideIn, ReadingIn
 from .simulator import Simulator, _deteriorate_vitals
 from .snapshots import build_queue_item, build_snapshot as _build_snapshot
 from .ws import ConnectionManager
@@ -48,6 +48,7 @@ class PulseQueueService:
         self._brief_seq = 0
         self._patient_locks: dict[str, asyncio.Lock] = {}
         self._seed_task: asyncio.Task | None = None
+        self._recovery_task: asyncio.Task | None = None
 
         # ---- calibrated ML urgency model (fail-safe to deterministic rules) --------
         self.predictor: UrgencyPredictor | None = None
@@ -120,11 +121,77 @@ class PulseQueueService:
         )
         if self.settings.seed_on_start and self.db.is_empty():
             self.start_seed()
+        self._recovery_task = asyncio.create_task(
+            self._gemini_recovery_loop(), name="pulsequeue-gemini-recovery",
+        )
 
     async def shutdown(self) -> None:
         await self._cancel_seed()
+        recovery = self._recovery_task
+        self._recovery_task = None
+        if recovery is not None and not recovery.done():
+            recovery.cancel()
+            try:
+                await recovery
+            except (asyncio.CancelledError, Exception):
+                pass
         await self.simulator.cancel()
         self.db.close()
+
+    # ------------------------------------------------------------------ Gemini auto-recovery
+    GEMINI_RECOVERY_MIN_INTERVAL = 6.0
+    GEMINI_RECOVERY_MAX_INTERVAL = 45.0
+
+    async def _probe_gemini_recovery(self) -> bool:
+        """One tiny live probe while the tracker is stuck unavailable.
+
+        A probe failure is silent for health counters (does not inflate failure_count)
+        and keeps the existing last_error; a success flips the tracker back to ok and
+        broadcasts a fresh snapshot so board banners clear without user action.
+        """
+        if not isinstance(self.gemini, GeminiClient) or not self.gemini.available:
+            return False
+        if self.tracker.mode()["gemini"]["state"] != "unavailable":
+            return False
+        try:
+            await self.gemini.generate_structured(
+                system="Health probe. Return JSON with ok=true.",
+                user='Return {"ok": true}.',
+                schema_cls=GeminiProbe,
+                prompt_version="gemini-probe-v1",
+                temperature=0.0,
+                max_output_tokens=8,
+                trace_kind="gemini_probe",
+                track_failure=False,
+            )
+        except Exception as exc:
+            log.info("Gemini recovery probe still failing: %s", str(exc)[:160])
+            return False
+        self.tracer.record(
+            kind="gemini_probe", trace_id="gemini-probe", status="recovered",
+            data={"state": "ok"},
+        )
+        log.info("Gemini recovered via background probe")
+        await self.manager.broadcast(self.build_snapshot())
+        return True
+
+    async def _gemini_recovery_loop(self) -> None:
+        delay = self.GEMINI_RECOVERY_MIN_INTERVAL
+        while True:
+            await asyncio.sleep(delay)
+            try:
+                if self.tracker.mode()["gemini"]["state"] == "unavailable":
+                    if await self._probe_gemini_recovery():
+                        delay = self.GEMINI_RECOVERY_MIN_INTERVAL
+                    else:
+                        delay = min(delay * 2, self.GEMINI_RECOVERY_MAX_INTERVAL)
+                else:
+                    delay = self.GEMINI_RECOVERY_MIN_INTERVAL
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # recovery must never break the service
+                log.exception("Gemini recovery loop error")
+                delay = min(delay * 2, self.GEMINI_RECOVERY_MAX_INTERVAL)
 
     def start_seed(self) -> None:
         self._seed_task = asyncio.create_task(self._seed_guard(), name="pulsequeue-seed")

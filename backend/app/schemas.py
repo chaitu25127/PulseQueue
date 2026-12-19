@@ -166,3 +166,8 @@ class ExplanationRefinement(BaseModel):
 
 class ShiftBriefOut(BaseModel):
     summary: str = Field(..., min_length=8, max_length=500)
+
+
+class GeminiProbe(BaseModel):
+    """Tiny structured-output health probe used only to clear a stale outage state."""
+    ok: bool = True

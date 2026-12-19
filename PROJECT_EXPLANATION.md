@@ -35,7 +35,7 @@ deterministic templates and shows a DEGRADED MODE banner.
 - **.env.example** — Template for local settings/secrets (Gemini key/model/timeout, DB path, embedding backend, demo flags, optional Langfuse keys). Copy to `.env`; `.env` stays git-ignored.
 - **.gitignore** — Keeps secrets and runtime state (`.env`, caches, `logs/`, SQLite files) out of git.
 - **.dockerignore** — Keeps git metadata, secrets, caches, tests, training code, docs and generated reports out of the Docker build context.
-- **.github/workflows/ci.yml** — GitHub Actions CI: runs frontend JS syntax check, the 128 pytest tests, the offline AI evals with gate verification, and builds + smoke-tests the Docker image (health, queue, audit verify, impossible-intake rejection).
+- **.github/workflows/ci.yml** — GitHub Actions CI: runs frontend JS syntax check, the 130 pytest tests, the offline AI evals with gate verification, and builds + smoke-tests the Docker image (health, queue, audit verify, impossible-intake rejection).
 
 ---
 
@@ -202,7 +202,7 @@ Graph: `validate_intake → structure_complaint → build_features → score_ris
 
 ---
 
-## tests (128 tests)
+## tests (130 tests)
 
 - **tests/conftest.py** — *Does this:* shared pytest fixtures: offline isolated Settings (Gemini disabled, TF-IDF retrieval, temp DB/traces) and session-scoped `api_app` / `fake_app` built with TestClient.
   Mainly for: consistent test setup.

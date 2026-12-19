@@ -136,7 +136,8 @@ finish after boot without a broadcast).
 | Situation | Behaviour | User sees |
 | --- | --- | --- |
 | No/invalid API key, `GEMINI_DISABLED=true` | Gemini never called; local NLP + templates | DEGRADED MODE banner, `gemini_unavailable` |
-| Live call times out / 5xx (one retry on fast 429/5xx, never 504) | same fallback for that patient; next intake re-probes | banner + `reason_source=template_fallback` |
+| Live call times out / 5xx (one retry on fast 429/500/502/503/504 or deadline exceeded) | retried once; if still failing, same fallback for that patient; next intake re-probes | banner + `reason_source=template_fallback` |
+| Tracker stuck `unavailable` after a transient failure | background recovery probe (6 s → 45 s backoff, silent failure counters) clears state on success and broadcasts a fresh snapshot | banner/pill clear automatically |
 | Guardrail rejects Gemini output | deterministic template reason used | `template_guardrail_fallback`, quality flag |
 | `template_only` (bulk surge) | LLM never attempted — by design, not degraded | `template_only_simulated`, no banner |
 | Model artifact missing | deterministic rule scorer, flagged | health `model.error` non-null |
