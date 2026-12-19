@@ -7,9 +7,11 @@
 
 **EPOCH ZERO Hackathon · Problem Statement 2.4: "Forty Patients, One Hour"**
 
-> **Live demo:** one-click deploy with the [Render Blueprint](https://render.com/deploy?repo=https://github.com/chaitu25127/PulseQueue)
-> (`render.yaml`, Docker, free plan). Add `GEMINI_API_KEY` during setup, or leave it blank and
-> the demo still runs fully in visible DEGRADED MODE on local NLP + deterministic templates.
+> **Live demo:** https://pulsequeue-g7py.onrender.com — public Render Docker web service
+> (free plan: the first visit after 15 min idle may take ~30–60 s to wake; synthetic data
+> resets on redeploy). Deploy your own with the
+> [Render Blueprint](https://render.com/deploy?repo=https://github.com/chaitu25127/PulseQueue)
+> (`render.yaml`); without `GEMINI_API_KEY` it still runs in visible DEGRADED MODE.
 
 A casualty-desk queue that accepts **partial intake**, rejects **impossible vitals**, ranks the
 room by urgency **with a one-line reason**, **re-scores on new readings** with an explicit
