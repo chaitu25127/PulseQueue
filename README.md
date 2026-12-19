@@ -19,7 +19,6 @@
 
 ---
 
-## Why this wins (30-second pitch)
 
 - **Agentic AI pipeline, not a chatbot wrapper** — an 8-node **LangGraph** workflow orchestrates validation, NLP, ML scoring, hybrid RAG, LLM explanation, guardrails and publish for every patient.
 - **Hybrid RAG + knowledge graph** — BM25 + TF-IDF fused with **Reciprocal Rank Fusion**, boosted by a 1-hop clinical knowledge graph, returning cited evidence (`[E#]`).
@@ -45,7 +44,6 @@
 
 ---
 
-## Problem Statement 2.4 → What we built
 
 | Requirement (PS 2.4) | Implementation |
 | --- | --- |
