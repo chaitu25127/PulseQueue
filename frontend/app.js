@@ -609,7 +609,34 @@
       ));
       return;
     }
-    list.replaceChildren(...items.map(renderCard));
+    // Reuse existing card nodes and replay the entry animation only for patients
+    // seen for the first time, so live re-scores do not flash the whole board.
+    if (!state.seenPatients) state.seenPatients = new Set();
+    const existing = new Map();
+    Array.from(list.children).forEach((node) => {
+      if (node.dataset && node.dataset.patient && node.dataset.fp) existing.set(node.dataset.patient, node);
+    });
+    const nodes = items.map((it) => {
+      const fp = JSON.stringify(it);
+      let node = existing.get(it.patient_id);
+      if (node && node.dataset.fp === fp) return node;
+      const fresh = !state.seenPatients.has(it.patient_id);
+      node = renderCard(it);
+      node.dataset.fp = fp;
+      if (fresh) {
+        state.seenPatients.add(it.patient_id);
+        node.classList.add("card-enter");
+        node.addEventListener("animationend", () => node.classList.remove("card-enter"), { once: true });
+      }
+      return node;
+    });
+    // Keep the "x min wait" text fresh without rebuilding unchanged cards.
+    nodes.forEach((node, i) => {
+      const t = node.querySelector(".q-time");
+      if (t) t.textContent = `Arr ${fmtTime(items[i].arrival_at)} · ${agingText(items[i].arrival_at)}`;
+    });
+    const same = list.childElementCount === nodes.length && nodes.every((n, i) => list.children[i] === n);
+    if (!same) list.replaceChildren(...nodes);
   }
 
   function renderAlerts() {
