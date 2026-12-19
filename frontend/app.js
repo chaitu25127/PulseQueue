@@ -686,6 +686,12 @@
     const completed = status === "completed";
     // the backend reports a crashed run as "failed"; treat it (and cancelled) as an error state
     const errored = status === "failed" || status === "error" || status === "cancelled";
+    const totalBatches = Math.max(0, Number(s.batches_total ?? 1));
+    const remaining = s.batches_remaining === undefined
+      ? (completed || running || errored ? 0 : 1)
+      : Math.max(0, Number(s.batches_remaining));
+    const nextBatch = s.next_batch ?? null;
+    const exhausted = !running && remaining === 0;
 
     if (badge) {
       badge.textContent = running ? "running" : completed ? "completed" : errored ? "error" : "idle";
@@ -700,7 +706,8 @@
     if (prog) prog.setAttribute("aria-valuenow", String(Math.round(min)));
     if (meta) {
       meta.replaceChildren(...[
-        h("span", {}, strong(`${fmtNum(min, 1)}/${dur}`), " sim min"),
+        totalBatches > 1 ? h("span", {}, "run ", strong(`${s.batch || "—"}/${totalBatches}`)) : null,
+        h("span", {}, "· ", strong(`${fmtNum(min, 1)}/${dur}`), " sim min"),
         h("span", {}, "· ", strong(`${s.arrived ?? 0}/${s.total ?? 0}`), " arrived"),
         h("span", {}, "· ", strong(`${s.scored ?? 0}`), " scored"),
         h("span", {}, "· follow-ups ", strong(`${s.followups_done ?? 0}/${s.followups_total ?? 0}`)),
@@ -710,13 +717,19 @@
       ].filter(Boolean));
     }
     if (btn) {
-      btn.disabled = running || state.surgeBusy || Boolean(snap.seeding);
-      btn.textContent = running ? "Surge running…" : state.surgeBusy ? "Starting surge…" : completed ? "Run surge again" : "▶ Run 40-patient surge";
+      btn.disabled = running || state.surgeBusy || Boolean(snap.seeding) || exhausted;
+      btn.textContent = running ? "Surge running…"
+        : state.surgeBusy ? "Starting surge…"
+        : exhausted ? "All surge batches used"
+        : (totalBatches > 1 && nextBatch) ? `▶ Run 40-patient surge (batch ${nextBatch}/${totalBatches})`
+        : completed ? "Run surge again" : "▶ Run 40-patient surge";
     }
     if (hint) {
-      if (running) hint.textContent = "Arrivals, follow-up readings and re-scores stream live over WebSocket on the same triage pipeline. Watch the alerts feed.";
-      else if (completed) hint.textContent = `Completed: ${s.arrived ?? 0} synthetic arrivals and ${s.followups_done ?? 0} follow-up readings were processed. Reset demo data to run a clean surge.`;
+      if (running) hint.textContent = `Batch ${s.batch || "—"} of ${totalBatches || 1}: arrivals, follow-up readings and re-scores stream live over WebSocket on the same triage pipeline. Watch the alerts feed.`;
       else if (errored) hint.textContent = `Surge stopped with an error: ${s.error || "unknown error"}. Reset demo data before running again.`;
+      else if (exhausted) hint.textContent = `All ${totalBatches || "available"} surge batches used. Reset demo data to run clean surges again.`;
+      else if (completed) hint.textContent = `Completed batch ${s.batch || "—"} of ${totalBatches || 1}: ${s.arrived ?? 0} synthetic arrivals and ${s.followups_done ?? 0} follow-up readings processed. ${remaining} surge batch${remaining === 1 ? "" : "es"} still available.`;
+      else if (totalBatches > 1 && nextBatch) hint.textContent = `Next: batch ${nextBatch} of ${totalBatches} (${remaining} available) — compressed clock ≈ 40 s. The first 2 featured arrivals call live Gemini; the bulk use local NLP + template reasons tagged “simulated”.`;
       else hint.textContent = "Compressed clock ≈ 40 s. The first 2 featured arrivals call live Gemini; the bulk use local NLP + template reasons tagged “simulated”.";
     }
   }
@@ -1397,13 +1410,15 @@
     });
     state.surgeBusy = false;
     if (!res.ok) {
-      showToast("Could not start surge", res.data.message || "Surge already run? Reset demo data first.", "error");
+      showToast("Could not start surge", res.data.message || "Surge could not start. Try resetting the demo data.", "error");
       renderSurge();
       return;
     }
     if (state.snapshot) state.snapshot.surge = res.data.surge;
     renderSurge();
-    showToast("Surge started", "40 synthetic arrivals over 60 simulated minutes, compressed to about 40 seconds. Watch the queue and alerts.", "info", 4500);
+    const started = res.data.surge || {};
+    const batchNote = started.batch && started.batches_total ? `Batch ${started.batch} of ${started.batches_total} — ` : "";
+    showToast("Surge started", `${batchNote}40 synthetic arrivals over 60 simulated minutes, compressed to about 40 seconds. Watch the queue and alerts.`, "info", 4500);
   }
 
   async function deteriorate(pid) {

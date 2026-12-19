@@ -149,19 +149,21 @@ template reason — the priority itself comes from ML + clinical rules.
 
 ## 6. Simulator
 
-- **Surge** (`POST /api/simulate/surge`): replays `data/seed/demo_cohort.json` — 40 synthetic
-  arrivals spread over 60 simulated minutes (compressed to `real_seconds`, default 40 s), plus
-  8 follow-up readings: 2 hard deteriorations, 2 mild worsenings, 3 improvements and 1 recheck.
-  Featured arrivals normally call Gemini; `featured_gemini=0` runs the
-  whole surge through local NLP + templates (`llm_mode=template_only`), which is what the test
-  suite asserts (zero LLM calls, monkeypatched to fail loudly).
+- **Surge** (`POST /api/simulate/surge`): replays `data/seed/demo_cohort.json` — 4 batches of 40
+  synthetic arrivals, each batch spread over 60 simulated minutes (compressed to `real_seconds`,
+  default 40 s) with 8 follow-up readings (2 hard deteriorations, 2 mild worsenings, 3 improvements
+  and 1 recheck). Each call loads the next unused batch (batch 1 = `surge-01..40`, batch 2 =
+  `surge-41..80`, … up to 160 surge patients) without needing a reset, so judges can run the surge
+  up to 4 times on the same board. Featured arrivals normally call Gemini; `featured_gemini=0`
+  runs the whole batch through local NLP + templates (`llm_mode=template_only`), which is what
+  the test suite asserts (zero LLM calls, monkeypatched to fail loudly).
 - **Deterioration injector** (`POST /api/simulate/deteriorate`): picks (or accepts) a patient
   and adds a strong worsening reading — used in the demo to show the "what changed" alert on
   demand.
 - **Reset** (`POST /api/simulate/reset`, demo mode only): cancels runs, wipes synthetic tables,
   drops/recreates the append-only triggers, starts a **new** audit chain with a `demo_reset`
-  genesis entry, and reseeds the 8 initial patients.
-- Second surge without reset → `409 surge_already_run`; surge while running → `409
+  genesis entry, and reseeds the 8 initial patients (all 4 surge batches become available again).
+- All batches used without reset → `409 surge_batches_exhausted`; surge while running → `409
   surge_running`.
 
 ## 7. Retrieval & knowledge base
@@ -189,7 +191,7 @@ Every failure is `{"detail": {"code", "message", "errors"?}}`:
 | --- | --- | --- |
 | 422 | `validation_failed` | field-level errors; "Nothing was stored" |
 | 404 | `patient_not_found` | unknown patient |
-| 409 | `no_active_override` / `surge_running` / `surge_already_run` | state conflicts, explicit |
+| 409 | `no_active_override` / `surge_running` / `surge_batches_exhausted` | state conflicts, explicit |
 | 403 | `reset_disabled` | reset attempted outside demo mode |
 | 500 | `internal_error` | "nothing was silently applied" |
 
@@ -204,7 +206,7 @@ Every failure is `{"detail": {"code", "message", "errors"?}}`:
 | Knowledge graph | `clinical-kg-1.0.0` |
 | Prompts | `intake-extract-v1`, `explain-refine-v2`, `shift-brief-v1` |
 | Score payload | `score-payload-1.0` |
-| Demo cohort | `demo-cohort-1.0.0` |
+| Demo cohort | `demo-cohort-1.1.0` |
 | Offline eval suite | `pulsequeue-offline-ai-evals 1.0.0` |
 
 Versions are embedded in `/api/health`, `/api/model-card` and every audit `service_started`

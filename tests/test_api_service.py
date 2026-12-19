@@ -719,11 +719,52 @@ def test_surge_simulation_runs_same_pipeline_and_finishes_with_deterioration_ale
         flags = [it["pinned"] for it in items if it["effective_urgency"] == band]
         assert flags == sorted(flags, reverse=True), "pinned patients come first within their priority band"
 
-    # Running it again without reset is refused explicitly.
-    r_again = client.post("/api/simulate/surge", json={"real_seconds": 1.0, "featured_gemini": 0})
-    assert r_again.status_code == 409
-    assert r_again.json()["detail"]["code"] == "surge_already_run"
-    assert calls["n"] == 0
+    # After batch 1, the simulator advertises the remaining batches without a reset.
+    st_after = client.get("/api/simulate/surge").json()["surge"]
+    assert st_after["status"] == "completed" and st_after["batch"] == 1
+    assert st_after["batches_total"] == 4
+    assert st_after["batches_remaining"] == 3 and st_after["next_batch"] == 2
+
+    def _run_batch(expected_batch: int, expected_total: int):
+        rr = client.post("/api/simulate/surge", json={"real_seconds": 0.5, "featured_gemini": 0})
+        assert rr.status_code == 200, rr.text
+        st_run = rr.json()["surge"]
+        assert st_run["status"] == "running" and st_run["batch"] == expected_batch and st_run["total"] == 40
+
+        def _done_batch():
+            s = client.get("/api/simulate/surge").json()["surge"]
+            return s if s["status"] in ("completed", "failed", "cancelled") else None
+
+        fin_b = _wait_until(_done_batch, timeout=60.0, interval=0.2, what=f"surge batch {expected_batch} completion")
+        assert fin_b["status"] == "completed", fin_b
+        assert fin_b["error"] is None
+        assert fin_b["batch"] == expected_batch and fin_b["arrived"] == 40 and fin_b["scored"] == 40
+        assert fin_b["followups_total"] == 8 and fin_b["followups_done"] == 8
+        qq = client.get("/api/queue").json()
+        assert qq["counts"]["total"] == expected_total
+        assert len([it for it in qq["queue"] if it["source"] == "surge"]) == expected_batch * 40
+        return fin_b, qq
+
+    # Batches 2-4 load fresh 40-patient cohorts on the same board (surge-41..surge-160).
+    fin2, q2 = _run_batch(2, n_before + 80)
+    assert fin2["batches_remaining"] == 2 and fin2["next_batch"] == 3
+    labels2 = {it["display_label"] for it in q2["queue"] if it["source"] == "surge"}
+    assert {"Surge-01", "Surge-41", "Surge-80"} <= labels2
+    assert "Surge-50" in {a["label"] for a in q2["alerts"]}  # batch-2 deterioration follow-up
+
+    fin3, _ = _run_batch(3, n_before + 120)
+    assert fin3["batches_remaining"] == 1 and fin3["next_batch"] == 4
+
+    fin4, q4 = _run_batch(4, n_before + 160)
+    assert fin4["batches_remaining"] == 0 and fin4["next_batch"] is None
+    labels4 = {it["display_label"] for it in q4["queue"] if it["source"] == "surge"}
+    assert len(labels4) == 160 and "Surge-41" in labels4 and "Surge-160" in labels4
+    assert calls["n"] == 0, "no Gemini method call may be attempted in template-only mode"
+
+    # All 4 batches used: further runs are refused explicitly until demo reset.
+    r_full = client.post("/api/simulate/surge", json={"real_seconds": 1.0, "featured_gemini": 0})
+    assert r_full.status_code == 409
+    assert r_full.json()["detail"]["code"] == "surge_batches_exhausted"
     assert client.get("/api/audit/verify").json()["ok"] is True
 
 

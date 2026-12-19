@@ -1,7 +1,8 @@
 """Surge simulator & deterioration injector for PulseQueue.
 
 Drives the SAME triage pipeline as real intakes on a compressed clock:
-  - 40 synthetic surge arrivals spread over 60 simulated minutes
+  - each surge run adds one fresh batch of 40 synthetic arrivals over 60 simulated minutes
+  - up to `surge_batches` batches (default 4 = 160 patients) can be run without a reset
   - each arrival is a real patient + reading + LangGraph score + audit entry
   - the first `featured_gemini` featured arrivals call live Gemini; the bulk use
     the local NLP + deterministic templates and are tagged `template_only_simulated`
@@ -108,6 +109,7 @@ class Simulator:
         self.pending_followups: list[dict[str, Any]] = []
         self.error: str | None = None
         self._last_progress_sim_min: float = 0.0
+        self.batch: int = 0
 
     def load_cohort(self) -> dict[str, Any]:
         if not self._cohort_path.exists():
@@ -117,6 +119,27 @@ class Simulator:
             self._cohort = json.loads(self._cohort_path.read_text(encoding="utf-8"))
             self._cohort_mtime = mtime
         return self._cohort
+
+    # ------------------------------------------------------------------ batches
+    @staticmethod
+    def _batch_records(cohort: dict[str, Any]) -> list[list[dict[str, Any]]]:
+        """Group surge fixture records into ordered batches (legacy single-batch fixture = 1 batch)."""
+        grouped: dict[int, list[dict[str, Any]]] = {}
+        for rec in cohort.get("surge", []):
+            grouped.setdefault(int(rec.get("batch") or 1), []).append(rec)
+        return [grouped[k] for k in sorted(grouped)]
+
+    @staticmethod
+    def _batch_number(batch: list[dict[str, Any]], idx: int) -> int:
+        return int(batch[0].get("batch") or idx + 1) if batch else idx + 1
+
+    def _unused_batches(self, cohort: dict[str, Any]) -> list[int]:
+        """Batch numbers with no patient on the board yet (in ascending order)."""
+        unused: list[int] = []
+        for idx, batch in enumerate(self._batch_records(cohort)):
+            if not any(self.service.db.get_patient_by_external_key(rec["external_key"]) for rec in batch):
+                unused.append(self._batch_number(batch, idx))
+        return unused
 
     # ------------------------------------------------------------------ state
     def _current_sim_min(self) -> float:
@@ -129,9 +152,21 @@ class Simulator:
 
     def state(self) -> dict[str, Any]:
         sim_min = self._current_sim_min()
+        batches_total = 0
+        unused: list[int] = []
+        try:
+            cohort = self.load_cohort()
+            batches_total = len(self._batch_records(cohort))
+            unused = self._unused_batches(cohort)
+        except Exception:  # state must stay readable even if the fixture is missing
+            log.exception("surge state could not inspect cohort batches")
         return {
             "status": self.status,
             "run_id": self.run_id,
+            "batch": self.batch,
+            "batches_total": batches_total,
+            "batches_remaining": len(unused),
+            "next_batch": unused[0] if unused else None,
             "sim_duration_min": self.sim_duration_min,
             "sim_minute": round(sim_min, 1),
             "real_seconds": self.real_seconds,
@@ -198,16 +233,25 @@ class Simulator:
             if self.status == "running" and self._task is not None and not self._task.done():
                 raise ServiceError(409, "surge_running", "A surge simulation is already running.")
             cohort = self.load_cohort()
-            existing = [
-                s["external_key"] for s in cohort.get("surge", [])
-                if self.service.db.get_patient_by_external_key(s["external_key"])
-            ]
-            if existing:
+            batches = self._batch_records(cohort)
+            total_batches = len(batches)
+            if not batches:
+                raise ServiceError(500, "cohort_empty", "Surge cohort fixture has no arrivals.")
+            chosen: tuple[int, list[dict[str, Any]]] | None = None
+            for idx, batch in enumerate(batches):
+                if any(self.service.db.get_patient_by_external_key(s["external_key"]) for s in batch):
+                    continue
+                chosen = (idx, batch)
+                break
+            if chosen is None:
+                surge_total = sum(len(b) for b in batches)
                 raise ServiceError(
-                    409, "surge_already_run",
-                    "Surge patients already exist on the board. Reset demo data before running the surge again.",
-                    {"existing": len(existing)},
+                    409, "surge_batches_exhausted",
+                    f"All {total_batches} surge batches have already been run ({surge_total} surge patients on the board). Reset demo data to run them again.",
+                    {"batches_total": total_batches, "batches_remaining": 0},
                 )
+            batch_idx, records = chosen
+            batch_no = self._batch_number(records, batch_idx)
             dflt_real = float(settings.simulator_default_real_seconds)
             if real_seconds is None:
                 real_s = dflt_real
@@ -216,20 +260,21 @@ class Simulator:
             real_s = max(0.5, min(real_s, float(settings.simulator_max_real_seconds)))
             dflt_feat = int(settings.simulator_default_featured_gemini)
             feat = int(featured_gemini) if featured_gemini is not None else dflt_feat
-            feat = max(0, min(feat, len(cohort.get("surge", []))))
+            feat = max(0, min(feat, len(records)))
 
             self._reset_state()
             self.run_id = f"surge-{new_uuid()[:8]}"
+            self.batch = batch_no
             self.status = "running"
             self.real_seconds = real_s
             self.sim_duration_min = float(cohort.get("sim_minutes") or 60.0)
             self.started_at = now_iso()
             self.started_mono = time.monotonic()
-            self.total = len(cohort.get("surge", []))
+            self.total = len(records)
             self.featured_gemini = feat
-            self.featured_total = min(feat, sum(1 for s in cohort.get("surge", []) if s.get("featured")))
+            self.featured_total = min(feat, sum(1 for s in records if s.get("featured")))
             self.pending_arrivals = sorted(
-                (dict(s) for s in cohort.get("surge", [])),
+                (dict(s) for s in records),
                 key=lambda r: (float(r.get("delay_sim_min", 0.0)), str(r.get("external_key"))),
             )
             run_id = self.run_id
@@ -310,7 +355,7 @@ class Simulator:
             history=list(rec.get("history") or []), source="surge", simulated=True,
             external_key=key, display_label=label, actor="surge_simulator",
             audit_summary=f"Surge arrival {label} registered (synthetic, compressed clock)",
-            audit_data={"fixture": cohort.get("version"), "run_id": self.run_id, "featured": bool(rec.get("featured"))},
+            audit_data={"fixture": cohort.get("version"), "run_id": self.run_id, "batch": self.batch, "featured": bool(rec.get("featured"))},
         )
         use_live = bool(rec.get("featured")) and self.featured_used_live < self.featured_gemini
         if use_live:

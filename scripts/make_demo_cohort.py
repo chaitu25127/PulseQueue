@@ -3,8 +3,10 @@
 100% synthetic: fictional ages, complaints and vitals. No real patient data.
 Produces:
   - initial: 8 seed patients present when the demo board starts
-  - surge:   40 arrivals spread over 60 simulated minutes (2 flagged `featured` for live Gemini)
-             some with scheduled follow-up readings (deterioration / recovery / recheck)
+  - surge:   4 batches x 40 arrivals, each batch spread over 60 simulated minutes
+             (2 flagged `featured` for live Gemini per batch); some with scheduled
+             follow-up readings (deterioration / recovery / recheck).
+             Batch 1 keeps external keys surge-01..surge-40, batch 2 surge-41..surge-80, etc.
 
 Run from repo root:
     python -m scripts.make_demo_cohort
@@ -26,8 +28,9 @@ SEED = 20261219
 LANG_MIX = [("en", 1.0)]
 LANG_TO_CODE = {"en": "en"}
 
-# Deliberately chosen target levels for the 40 surge arrivals (shuffled deterministically)
+# Deliberately chosen target levels for each 40-arrival surge batch (shuffled deterministically)
 SURGE_LEVELS = [1] * 3 + [2] * 8 + [3] * 10 + [4] * 10 + [5] * 9
+SURGE_BATCHES = 4
 
 INITIAL = [
     {
@@ -183,22 +186,12 @@ def _improved(v: dict, rng: random.Random) -> dict:
     return out
 
 
-def build() -> dict:
-    rng = random.Random(SEED)
+def _build_surge_batch(rng: random.Random, batch_no: int, start_index: int) -> list[dict]:
+    """Build one 40-arrival surge batch; external keys/labels continue across batches."""
     levels = list(SURGE_LEVELS)
     rng.shuffle(levels)
-
-    initial = []
-    for idx, p in enumerate(INITIAL, start=1):
-        rec = dict(p)
-        rec.update({
-            "external_key": p["key"], "display_label": None, "source": "seed_demo",
-            "simulated": True, "featured": False,
-        })
-        initial.append(rec)
-
     categories = list(T.COMPLAINT_CATEGORIES)
-    surge = []
+    surge: list[dict] = []
     n = len(levels)
     for i, level in enumerate(levels):
         cat = rng.choices(categories, weights=list(CAT_PROBS[level]), k=1)[0]
@@ -211,10 +204,12 @@ def build() -> dict:
             vitals["spo2"] = int(95 + rng.randint(0, 4))
         delay = round((i + 1) * 60.0 / (n + 1) + rng.uniform(-0.5, 0.5), 2)
         delay = max(0.5, min(59.5, delay))
+        idx = start_index + i
         rec = {
-            "key": f"surge-{i + 1:02d}",
-            "external_key": f"surge-{i + 1:02d}",
-            "display_label": f"Surge-{i + 1:02d}",
+            "key": f"surge-{idx:02d}",
+            "external_key": f"surge-{idx:02d}",
+            "display_label": f"Surge-{idx:02d}",
+            "batch": batch_no,
             "source": "surge",
             "simulated": True,
             "featured": i in (0, 6),  # first arrival + one mid-arrival get live Gemini
@@ -265,11 +260,31 @@ def build() -> dict:
     add_followup(4, 14.0, "worsen_mild", rng)    # Surge-05
     for idx in (11, 33):
         add_followup(idx, round(rng.uniform(8, 16), 1), "improve", rng)
+    return surge
+
+
+def build() -> dict:
+    rng = random.Random(SEED)
+
+    initial = []
+    for idx, p in enumerate(INITIAL, start=1):
+        rec = dict(p)
+        rec.update({
+            "external_key": p["key"], "display_label": None, "source": "seed_demo",
+            "simulated": True, "featured": False,
+        })
+        initial.append(rec)
+
+    surge: list[dict] = []
+    per_batch = len(SURGE_LEVELS)
+    for batch_no in range(1, SURGE_BATCHES + 1):
+        surge.extend(_build_surge_batch(rng, batch_no, start_index=1 + (batch_no - 1) * per_batch))
 
     return {
-        "version": "demo-cohort-1.0.0",
+        "version": "demo-cohort-1.1.0",
         "note": "100% synthetic fictional patients for a research prototype. No real patient data.",
         "sim_minutes": 60,
+        "surge_batches": SURGE_BATCHES,
         "initial": initial,
         "surge": surge,
     }
@@ -280,7 +295,7 @@ def main() -> None:
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
     print(f"[demo_cohort] wrote {OUT} initial={len(data['initial'])} surge={len(data['surge'])} "
-          f"followups={sum(len(s['followups']) for s in data['surge'])}")
+          f"batches={data['surge_batches']} followups={sum(len(s['followups']) for s in data['surge'])}")
 
 
 if __name__ == "__main__":

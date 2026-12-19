@@ -48,7 +48,7 @@ that paper boards hide:
 | Ordered queue with urgency + one-line reason | `GET /api/queue` — `machine_urgency`/`effective_urgency` 1–5, single-line `reason` with `reason_source`, sorted urgency → pinned → expected level → arrival |
 | Re-score on new readings with explicit "what changed" | `POST /api/patients/{id}/readings` → `alert` (`deterioration` / `priority_escalated` / `deterioration_observed` / `priority_reduced`) with `from/to`, `change_summary`, plus WS `deterioration_alert` |
 | Staff override + mandatory reason + immutable record | `POST /api/patients/{id}/override` (reason ≥ 3 chars enforced, model suggestion preserved), append-only `overrides` + `audit_log` tables with SHA-256 hash chain (`GET /api/audit/verify`) |
-| Level-Up: surge simulator, deterioration while waiting, mistakes caught | `POST /api/simulate/surge` (40 patients / 60 sim-min, 40 s real by default), `POST /api/simulate/deteriorate` injector, guardrails that reject unsafe LLM output with fallback |
+| Level-Up: surge simulator, deterioration while waiting, mistakes caught | `POST /api/simulate/surge` (40 patients / 60 sim-min per batch, 4 batches / 160 patients total, 40 s real by default), `POST /api/simulate/deteriorate` injector, guardrails that reject unsafe LLM output with fallback |
 
 ---
 
