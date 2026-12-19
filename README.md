@@ -7,7 +7,7 @@
 
 **EPOCH ZERO Hackathon · Problem Statement 2.4 — "Forty Patients, One Hour"**
 
-> **🚀 Live demo:** https://pulsequeue-g7py.onrender.com
+> **🚀 Live demo:** https://pulsequeue-g7py.onrender.com/
 > Public Render Docker service. Free plan: first visit after 15 min idle takes ~30–60 s to wake.
 > Runs live Gemini with automatic deterministic fallback — no key needed to try it.
 > Deploy your own: [Render Blueprint](https://render.com/deploy?repo=https://github.com/chaitu25127/PulseQueue).
