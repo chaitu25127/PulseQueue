@@ -1,5 +1,9 @@
 # PulseQueue — AI Triage Co-Pilot
 
+[![CI](https://github.com/chaitu25127/PulseQueue/actions/workflows/ci.yml/badge.svg)](https://github.com/chaitu25127/PulseQueue/actions/workflows/ci.yml)
+![Python 3.12](https://img.shields.io/badge/python-3.12-3776ab)
+![Synthetic data only](https://img.shields.io/badge/data-synthetic%20only-3ddc97)
+
 **EPOCH ZERO Hackathon · Problem Statement 2.4: "Forty Patients, One Hour"**
 
 A casualty-desk queue that accepts **partial intake**, rejects **impossible vitals**, ranks the

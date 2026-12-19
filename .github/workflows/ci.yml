@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests, offline evals & JS syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # CI is fully offline and deterministic: no live LLM calls, no secrets.
+      GEMINI_API_KEY: ""
+      GEMINI_DISABLED: "true"
+      EMBEDDING_BACKEND: tfidf
+      SEED_ON_START: "false"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install runtime + test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Frontend syntax check
+        run: |
+          node --check frontend/app.js
+          node --check frontend/model-card.js
+
+      - name: Pytest (130 tests, offline)
+        run: python -m pytest -q
+
+      - name: Offline AI evals (52 cases, all gates must pass)
+        run: python -m scripts.run_evals
+
+      - name: Verify eval gates
+        run: |
+          python - <<'PY'
+          import json, sys
+          r = json.load(open("reports/eval_report.json", encoding="utf-8"))
+          print(f"passed {r['total_passed']}/{r['n_cases']}  gates_ok={r['all_gates_passed']}")
+          for name, g in r["gates"].items():
+              print(f"  {name}: value={g['value']} gate={g['gate']} pass={g['passed']}")
+          if not r["all_gates_passed"] or r["total_passed"] != r["n_cases"]:
+              sys.exit(1)
+          PY
+
+      - name: Upload eval report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: eval-report
+          path: reports/eval_report.json
+          if-no-files-found: warn
+
+  docker:
+    name: Docker image build & live smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Build image
+        run: docker build -t pulsequeue:ci .
+
+      - name: Boot container (offline / degraded mode, synthetic seeding)
+        run: |
+          docker run -d --name pulsequeue-ci \
+            -p 7860:7860 \
+            -e GEMINI_API_KEY= \
+            -e SEED_ON_START=true \
+            -e DEMO_MODE=true \
+            pulsequeue:ci
+
+      - name: Wait for health and smoke-test the running app
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:7860/api/healthz >/dev/null 2>&1; then
+              echo "healthy after ${i}s"; break
+            fi
+            sleep 1
+          done
+          curl -fsS http://localhost:7860/api/healthz
+          echo
+          curl -fsS http://localhost:7860/api/health | python -m json.tool | head -40
+          curl -fsS -o /dev/null -w "GET /              -> %{http_code}\n" http://localhost:7860/
+          curl -fsS -o /dev/null -w "GET /model-card.html -> %{http_code}\n" http://localhost:7860/model-card.html
+          curl -fsS http://localhost:7860/api/queue | python -c "import json,sys; d=json.load(sys.stdin); print('queue items:', len(d.get('queue', d.get('items', []))))"
+          curl -fsS http://localhost:7860/api/audit/verify | python -c "import json,sys; d=json.load(sys.stdin); print('audit ok:', d.get('ok'), 'entries:', d.get('entries')); sys.exit(0 if d.get('ok') else 1)"
+
+      - name: Reject intake with impossible vitals (422, nothing stored)
+        run: |
+          code=$(curl -sS -o /tmp/bad.json -w "%{http_code}" -X POST http://localhost:7860/api/patients \
+            -H "Content-Type: application/json" \
+            -d '{"age": 40, "sex": "male", "complaint_text": "test rejection", "vitals": {"hr": 420, "spo2": 130}}')
+          echo "HTTP $code"; cat /tmp/bad.json; echo
+          test "$code" = "422"
+
+      - name: Container logs on failure
+        if: failure()
+        run: docker logs pulsequeue-ci || true
