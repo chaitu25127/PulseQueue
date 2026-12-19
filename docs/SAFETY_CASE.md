@@ -85,5 +85,5 @@ staff override (+ mandatory reason, pinned)  → queue order
 | `tests/test_pipeline.py` | 6 | fake-LLM pipeline paths: accept/reject/timeout/re-probe/template-only/brief |
 | `tests/test_overrides_audit.py` | 17 | hash chain, field sensitivity, append-only triggers, tamper detection, reset re-arm |
 | `tests/test_api_service.py` | 12 | HTTP + WS end-to-end: intake, re-score alerts, overrides, audit, brief, surge, deterioration, reset |
-| **Total** | **130 passing** | `python -m pytest -q` (~20 s) |
+| **Total** | **131 passing** | `python -m pytest -q` (~20 s) |
 | Offline AI evals | 52/52, 5/5 gates | `python -m scripts.run_evals` (no LLM calls) |

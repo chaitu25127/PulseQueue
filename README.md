@@ -140,7 +140,7 @@ Full tables in [`reports/metrics.json`](reports/metrics.json). **Not clinical va
 - **Missing-data stress** (mask SpO2 + RR): NEWS2-only under-triage jumps to **39.9%** (severe 10.2%), while the full system holds at **2.3%** (severe 0.03%) because missing-vitals floors engage.
 - **Complaint NLP holdout:** 71/71 accuracy, macro-F1 1.0 on the synthetic complaint set (`complaint-nlp-1.0.0`).
 
-### 3. Engineering quality - **130 tests passing**
+### 3. Engineering quality - **131 tests passing**
 
 `python -m pytest -q` (~20–30 s) covers clinical rules, ML artifact honesty, guardrails, pipeline fail-safe paths, API + WebSocket + surge + reset end-to-end, and audit tamper detection. `node --check frontend/app.js` passes.
 
@@ -200,7 +200,7 @@ Open **http://localhost:8000** — intake form, live queue, shift brief, surge s
 ### Verification commands
 
 ```powershell
-python -m pytest -q                 # 130 tests
+python -m pytest -q                 # 131 tests
 python -m scripts.run_evals         # 52/52 offline AI evals, all 5 gates pass
 python scripts/smoke_gemini.py      # optional: live Gemini smoke test
 node --check frontend/app.js        # frontend syntax check
@@ -250,7 +250,7 @@ frontend/             Vanilla HTML/JS/CSS board (no build, no CDN)
 data/                 Synthetic seed cohort (8 seed + 160 surge), protocols, KG, 52-case eval set
 ml_training/          Synthetic cohort generator + retraining scripts
 scripts/              run_evals, smoke_gemini, make_demo_cohort, deploy_hf
-tests/                130 tests (pytest)
+tests/                131 tests (pytest)
 reports/              metrics.json, eval_report.json, complaint_nlp_metrics.json
 docs/                 ARCHITECTURE.md, SAFETY_CASE.md
 ```

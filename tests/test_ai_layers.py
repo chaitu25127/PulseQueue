@@ -22,7 +22,7 @@ from backend.app.clinical import thresholds as T
 from backend.app.config import BASE_DIR, Settings
 from backend.app.observability import HealthTracker, Tracer
 from backend.app.rag.retriever import build_default_retriever
-from backend.app.schemas import ComplaintExtraction, ShiftBriefOut
+from backend.app.schemas import ComplaintExtraction, GeminiProbe, ShiftBriefOut
 from scripts import run_evals
 
 
@@ -365,6 +365,45 @@ def test_gemini_client_silent_probe_failure_does_not_touch_health_counters(tmp_p
     m = tracker.mode()
     assert m["gemini"]["failure_count"] == 0
     assert m["gemini"]["state"] == "unknown" and m["gemini"]["last_error"] is None
+
+
+def test_service_recovery_probe_has_enough_output_tokens_and_clears_degraded(tmp_path):
+    """Regression: an 8-token probe budget truncated JSON, so recovery never succeeded."""
+    from backend.app.ai.gemini_client import GeminiCall
+    from backend.app.service import PulseQueueService
+
+    settings = Settings(gemini_api_key="", gemini_disabled=True,
+                        database_path=str(tmp_path / "t.db"), trace_file=str(tmp_path / "traces.jsonl"))
+    tracker = HealthTracker(gemini_enabled=True, gemini_model="fake", embedding_backend="tfidf+bm25")
+    tracker.gemini_failure("ServerError", "504 DEADLINE_EXCEEDED")
+    client = GeminiClient(settings, tracker)
+    client.enabled = True
+    client._client = SimpleNamespace()
+    seen: dict = {}
+
+    async def fake_generate(**kwargs):
+        seen.update(kwargs)
+        tracker.gemini_success(12.0)
+        return GeminiCall(parsed=GeminiProbe(ok=True), latency_ms=12.0, model="fake", prompt_version="gemini-probe-v1")
+
+    client.generate_structured = fake_generate
+    svc = object.__new__(PulseQueueService)
+    svc.gemini, svc.tracker = client, tracker
+    svc.tracer = Tracer(tmp_path / "traces.jsonl")
+    broadcasts: list = []
+
+    async def fake_broadcast(snap):
+        broadcasts.append(snap)
+
+    svc.manager = SimpleNamespace(broadcast=fake_broadcast)
+    svc.build_snapshot = lambda: {"ok": True}
+
+    assert asyncio.run(svc._probe_gemini_recovery()) is True
+    assert seen["max_output_tokens"] >= 32 and seen["track_failure"] is False
+    m = tracker.mode()
+    assert m["gemini"]["state"] == "ok" and m["degraded"] is False
+    assert broadcasts == [{"ok": True}]
+    assert svc.tracer.tail(1)[-1]["data"] == {"state": "ok"}
 
 
 def test_gemini_client_retries_once_on_429_then_succeeds(tmp_path):

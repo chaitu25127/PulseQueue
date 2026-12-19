@@ -160,7 +160,7 @@ class PulseQueueService:
                 schema_cls=GeminiProbe,
                 prompt_version="gemini-probe-v1",
                 temperature=0.0,
-                max_output_tokens=8,
+                max_output_tokens=64,
                 trace_kind="gemini_probe",
                 track_failure=False,
             )
