@@ -97,7 +97,7 @@ class PulseQueueService:
 
         self.rt = AppContext(
             settings=settings, db=self.db, predictor=self.predictor, retriever=self.retriever,
-            gemini=self.gemini, tracker=self.tracker, tracer=self.tracer, llm_force_down=False,
+            gemini=self.gemini, tracker=self.tracker, tracer=self.tracer,
         )
         self.pipeline = TriagePipeline(self.rt)
         self.simulator = Simulator(self)
@@ -533,26 +533,6 @@ class PulseQueueService:
     # ------------------------------------------------------------------ shift brief
     async def build_brief(self) -> dict[str, Any]:
         return await _build_brief(self)
-
-    # ------------------------------------------------------------------ mode / outage toggle
-    async def set_gemini_outage(self, down: bool, actor: str = "operator") -> dict[str, Any]:
-        self.rt.llm_force_down = bool(down)
-        if down:
-            self.tracker.gemini_failure("demo_outage", "Gemini outage simulated by operator for the degraded-mode demo")
-        else:
-            self.tracker.gemini_restore()
-        summary = (
-            "Simulated Gemini outage ON — new live intakes use local NLP fallback and deterministic template reasons"
-            if down else
-            "Simulated Gemini outage OFF — live Gemini calls restored for new intakes"
-        )
-        self.db.append_audit(event_type="system_mode_changed", actor=actor, summary=summary, data={"force_gemini_down": bool(down)})
-        snap = self.build_snapshot()
-        await self.manager.broadcast({
-            "type": "mode_changed", "mode": snap["mode"], "llm_force_down": bool(down),
-            "queue_version": snap["queue_version"], "server_time": snap["server_time"],
-        })
-        return {"mode": snap["mode"], "llm_force_down": bool(down)}
 
     # ------------------------------------------------------------------ reset (demo mode only)
     async def reset_demo(self, actor: str = "desk") -> dict[str, Any]:

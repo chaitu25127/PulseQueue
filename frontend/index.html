@@ -113,16 +113,6 @@
           </div>
         </div>
         <button class="btn btn-warn-outline btn-block" id="btn-deteriorate" type="button">Inject deterioration</button>
-        <div class="control-row switch-row">
-          <div>
-            <div class="control-title">Simulate Gemini outage</div>
-            <div class="muted small">Next live intake falls back to local NLP + deterministic templates and the DEGRADED MODE banner appears.</div>
-          </div>
-          <label class="switch" title="Force Gemini down for the demo">
-            <input type="checkbox" id="toggle-outage" aria-label="Simulate Gemini outage">
-            <span class="switch-track"></span>
-          </label>
-        </div>
         <button class="btn btn-danger-outline btn-block" id="btn-reset" type="button">Reset demo data &amp; reseed</button>
         <div class="link-row small">
           <a href="/api/docs" target="_blank" rel="noopener">API docs</a>
@@ -378,7 +368,6 @@
             <option value="score_published">score_published</option>
             <option value="staff_override">staff_override</option>
             <option value="override_cleared">override_cleared</option>
-            <option value="system_mode_changed">system_mode_changed</option>
             <option value="demo_reset">demo_reset</option>
             <option value="service_started">service_started</option>
           </select>

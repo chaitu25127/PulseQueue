@@ -421,15 +421,6 @@ button.stat:hover { box-shadow: var(--shadow); border-color: #c2cedf; transform:
 
 .control-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-top: 8px; }
 .control-title { font-size: 13px; font-weight: 700; }
-.switch-row { align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-soft); margin-bottom: 10px; }
-.switch { position: relative; display: inline-flex; width: 44px; height: 25px; flex-shrink: 0; cursor: pointer; }
-.switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-.switch-track { position: absolute; inset: 0; background: #c5d0de; border-radius: 999px; transition: background 0.15s ease; }
-.switch-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 19px; height: 19px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform 0.15s ease; }
-.switch input:checked + .switch-track { background: #d97706; }
-.switch input:checked + .switch-track::after { transform: translateX(19px); }
-.switch input:focus-visible + .switch-track { outline: 2px solid #1d64c8; outline-offset: 2px; }
-.switch input:disabled + .switch-track { opacity: 0.6; }
 .link-row { display: flex; gap: 14px; margin-top: 11px; flex-wrap: wrap; }
 .link-row a { font-weight: 600; text-decoration: none; }
 .link-row a:hover { text-decoration: underline; }
@@ -650,7 +641,7 @@ button.stat:hover { box-shadow: var(--shadow); border-color: #c2cedf; transform:
 .audit-table tr.type-staff_override td { background: #faf8ff; }
 .audit-table tr.type-override_cleared td { background: #fafbfd; }
 .audit-table tr.type-score_published td { background: #fbfdff; }
-.audit-table tr.type-system_mode_changed td, .audit-table tr.type-demo_reset td { background: #fffdf6; }
+.audit-table tr.type-demo_reset td { background: #fffdf6; }
 
 /* Toasts */
 .toast-root { position: fixed; right: 18px; bottom: 18px; z-index: 300; display: flex; flex-direction: column; gap: 8px; max-width: min(420px, calc(100vw - 24px)); pointer-events: none; }

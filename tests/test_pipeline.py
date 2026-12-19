@@ -53,7 +53,6 @@ def _install_fake(svc, responses: dict | None = None) -> FakeGemini:
     fake = FakeGemini(svc.tracker, responses)
     svc.gemini = fake
     svc.rt.gemini = fake
-    svc.rt.llm_force_down = False
     svc.tracker.gemini_enabled = True
     svc.tracker.gemini_success(1.0)
     return fake
@@ -294,28 +293,6 @@ def test_template_only_simulation_mode_never_calls_gemini_and_is_not_degraded(fa
     assert payload["extraction"]["llm"]["allowed"] is False
     recent = [(t["kind"], t["data"].get("llm_mode")) for t in svc.tracer.tail(10) if t["kind"] == "triage_score"]
     assert ("triage_score", "template_only") in recent
-
-
-def test_force_down_blocks_llm_even_when_client_reports_available(fake_app):
-    svc = fake_app.service
-    client = fake_app.client
-    fake = _install_fake(svc, responses={})  # would fail if called
-    svc.rt.llm_force_down = True
-    try:
-        r = client.post("/api/patients", json={
-            "age": 45, "sex": "male",
-            "complaint_text": "Mild cold and cough since two days, routine checkup.",
-            "vitals": {"hr": 76, "rr": 16, "spo2": 98, "sbp": 120, "dbp": 78, "temp_c": 36.8,
-                       "consciousness": "alert", "on_oxygen": False},
-        })
-    finally:
-        svc.rt.llm_force_down = False
-    assert r.status_code == 201, r.text
-    assert fake.calls == []
-    item = r.json()["item"]
-    assert item["reason_source"] == "template_local"
-    assert item["degraded"] is True
-    assert "gemini_unavailable" in item["degraded_reasons"]
 
 
 def test_shift_brief_grounded_gemini_is_used_and_ungrounded_output_falls_back(fake_app):

@@ -63,7 +63,7 @@ to the same origin that serves the static vanilla-JS board.
    REST  /api/*   ─────┤                                              │
    WS    /ws      ─────┤  ConnectionManager (snapshot / score_published│
    static /       ─────┤        / deterioration_alert / override_... / │
-                       │        mode_changed / surge_update)          │
+                       │        surge_update)                         │
                        │                                              │
                        │  LangGraph StateGraph  (InMemorySaver,        │
                        │   thread_id = patient_id)                    │
@@ -132,7 +132,7 @@ Full tables: [`reports/metrics.json`](reports/metrics.json) and
   Classification 44/44 (en/hi/hi-Romanized/te/te-Romanized), guardrails 32/32
   (22/22 unsafe drafts rejected, 10/10 safe drafts accepted — 0 over-rejections),
   injection 4/4 blocked, schema rejection 3/3, retrieval R@3 = 1.0.
-- **Tests: 130 passing** (`python -m pytest -q`, ~27 s) covering clinical rules, ML artifact
+- **Tests: 128 passing** (`python -m pytest -q`, ~20 s) covering clinical rules, ML artifact
   honesty, guardrails, pipeline fail-safe paths, API/WS/surge/reset end-to-end, and audit
   tamper detection.
 
@@ -156,7 +156,7 @@ uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
 ```
 
 Open **http://localhost:8000** → intake form, live queue, shift brief, surge simulator,
-audit drawer, degraded-mode toggle. API docs at `/api/docs`.
+audit drawer. API docs at `/api/docs`.
 
 No Gemini key? The app still runs: every LLM step falls back to local NLP + deterministic
 templates under a visible DEGRADED MODE banner (this is also exactly what the tests exercise).
@@ -164,7 +164,7 @@ templates under a visible DEGRADED MODE banner (this is also exactly what the te
 ### Verification commands
 
 ```powershell
-python -m pytest -q                 # 130 tests: rules, ML, guardrails, API, audit chain
+python -m pytest -q                 # 128 tests: rules, ML, guardrails, API, audit chain
 python -m scripts.run_evals         # 52/52 offline AI evals → reports/eval_report.json
 python scripts/smoke_gemini.py      # live Gemini smoke: extraction + explanation + brief
 node --check frontend/app.js        # frontend syntax (optional, Node required)
@@ -239,7 +239,7 @@ frontend/             Vanilla HTML/JS/CSS board (no build, no CDN)
 data/                 Synthetic seed cohort, protocols, KG, 91-case eval set
 ml_training/          Cohort generator + retraining scripts (all synthetic)
 scripts/              run_evals, smoke_gemini, make_demo_cohort, deploy_hf
-tests/                130 tests (pytest)
+tests/                128 tests (pytest)
 reports/              metrics.json, eval_report.json, complaint_nlp_metrics.json
 docs/                 ARCHITECTURE.md, SAFETY_CASE.md, DEMO_SCRIPT.md
 ```

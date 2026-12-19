@@ -80,7 +80,7 @@ def test_health_reports_model_retriever_and_honest_degraded_mode(api_app):
     assert h["model"]["version"] == "urgency-hgb-1.0.1"
     assert h["retriever"]["backend"] == "tfidf+bm25"
     assert h["retriever"]["degraded"] is False and h["retriever"]["dense_available"] is False
-    assert h["demo_mode"] is True and h["llm_force_down"] is False and h["seeding"] is False
+    assert h["demo_mode"] is True and h["seeding"] is False
     assert h["pipeline"]["engine"] == "LangGraph StateGraph"
     assert h["pipeline"]["nodes"] == [
         "validate_intake", "structure_complaint", "build_features", "score_risk",
@@ -486,7 +486,7 @@ def test_audit_endpoints_expose_chain_and_filtering(api_app):
         assert len(e["entry_hash"]) == 64 and len(e["prev_hash"]) == 64
         assert e["event_type"] in {
             "service_started", "patient_arrived", "reading_recorded", "score_published",
-            "staff_override", "override_cleared", "system_mode_changed", "demo_reset",
+            "staff_override", "override_cleared", "demo_reset",
         }
 
     v = client.get("/api/audit/verify").json()
@@ -551,54 +551,7 @@ def test_trace_tail_endpoint(api_app):
 
 
 # ---------------------------------------------------------------------------
-# 10. Demo outage toggle -> visible degraded mode
-# ---------------------------------------------------------------------------
-def test_gemini_outage_toggle_is_audited_broadcast_and_marks_new_scores(api_app):
-    client = api_app.client
-    before_audit = _counts(client)["audit_log"]
-    with client.websocket_connect("/ws") as ws:
-        assert ws.receive_json()["type"] == "snapshot"
-        r_on = client.post("/api/system/gemini-outage", json={"down": True})
-        assert r_on.status_code == 200, r_on.text
-        body = r_on.json()
-        assert body["llm_force_down"] is True
-        assert body["mode"]["degraded"] is True
-        assert "DEGRADED MODE" in body["mode"]["banner"]
-        assert body["mode"]["gemini"]["state"] == "unavailable"
-        assert "demo_outage" in body["mode"]["gemini"]["last_error"]
-        assert body["mode"]["gemini"]["failure_count"] >= 1
-        evt = ws.receive_json()
-        assert evt["type"] == "mode_changed" and evt["llm_force_down"] is True
-
-        ri = client.post("/api/patients", json=MILD_INTAKE)
-        assert ri.status_code == 201, ri.text
-        item = ri.json()["item"]
-        assert item["reason_source"] == "template_local"
-        assert item["degraded"] is True and "gemini_unavailable" in item["degraded_reasons"]
-        ev2 = ws.receive_json()
-        assert ev2["type"] == "score_published" and ev2["cause"] == "intake"
-        assert ev2["mode"]["llm_force_down"] is True
-        # Even during a forced outage the ranking still comes from ML + deterministic rules.
-        assert 1 <= item["machine_urgency"] <= 5 and item["reason"]
-
-        r_off = client.post("/api/system/gemini-outage", json={"down": False})
-        assert r_off.status_code == 200
-        assert r_off.json()["llm_force_down"] is False
-        assert r_off.json()["mode"]["llm_force_down"] is False
-        ev3 = ws.receive_json()
-        assert ev3["type"] == "mode_changed" and ev3["llm_force_down"] is False
-
-    ch = client.get("/api/audit", params={"event_type": "system_mode_changed"}).json()
-    assert ch["count"] == 2
-    assert ch["entries"][0]["data"]["force_gemini_down"] is False
-    assert ch["entries"][1]["data"]["force_gemini_down"] is True
-    # two mode_changed audits + one intake (patient_arrived, reading_recorded, score_published)
-    assert _counts(client)["audit_log"] == before_audit + 2 + 3
-    assert client.get("/api/audit/verify").json()["ok"] is True
-
-
-# ---------------------------------------------------------------------------
-# 11. Surge simulator end-to-end (40 patients / 60 simulated min, zero LLM calls)
+# 10. Surge simulator end-to-end (40 patients / 60 simulated min, zero LLM calls)
 # ---------------------------------------------------------------------------
 def test_surge_simulation_runs_same_pipeline_and_finishes_with_deterioration_alerts(api_app, monkeypatch):
     client = api_app.client
@@ -748,7 +701,7 @@ def test_surge_simulation_runs_same_pipeline_and_finishes_with_deterioration_ale
 
 
 # ---------------------------------------------------------------------------
-# 12. Operator deterioration injector
+# 11. Operator deterioration injector
 # ---------------------------------------------------------------------------
 def test_operator_deterioration_injector_adds_strong_worsening_reading(api_app):
     client = api_app.client
@@ -798,7 +751,7 @@ def test_operator_deterioration_injector_adds_strong_worsening_reading(api_app):
 
 
 # ---------------------------------------------------------------------------
-# 13. Demo reset wipes synthetic data, starts a fresh audit chain and reseeds
+# 12. Demo reset wipes synthetic data, starts a fresh audit chain and reseeds
 # ---------------------------------------------------------------------------
 def test_reset_wipes_state_starts_new_chain_and_reseeds_eight_synthetic_patients(api_app):
     client = api_app.client

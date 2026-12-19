@@ -5,7 +5,6 @@ Messages sent by the server:
   score_published     {queue, counts, queue_version, item, cause}
   deterioration_alert {alert, queue_version}   (warning/critical re-score alerts only)
   override_recorded   {queue, counts, queue_version, item, override}
-  mode_changed        {mode, queue_version}
   surge_update        {surge}
 """
 from __future__ import annotations

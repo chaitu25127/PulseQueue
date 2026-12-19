@@ -17,14 +17,14 @@ Everything is synthetic; say the disclaimer once at the top.
 | 6 | 1:30–1:50 | **Staff override** to L5 with a pin, then try saving without a reason | "**Override with a mandatory reason** — blank reason is refused. The model's suggestion is preserved next to the override, and clearing is its own append-only row." |
 | 7 | 1:50–2:00 | **Audit drawer** → Verify chain | "Immutable record: append-only tables, SHA-256 hash chain, verified live — tampering breaks the chain." |
 | 8 | 2:00–2:25 | **Demo controls → Surge** (40 patients / 60 sim-min) and watch alerts appear; optionally run a 2nd/3rd/4th batch live | "**Level-Up: surge simulator** — 40 patients in 60 simulated minutes, deterioration while waiting raises 'what changed' alerts (Surge-10, Surge-18) through the exact same pipeline. It can be loaded up to 4 times — a fresh 40-patient batch each run — for heavier load." |
-| 9 | 2:25–2:45 | **Demo controls → Gemini outage** toggle on, new intake, point at banner | "**Fail-safe, never fail-silent**: LLM down → the queue keeps running on local NLP + deterministic templates under a DEGRADED MODE banner. Ranking never needed the LLM." |
+| 9 | 2:25–2:45 | **Health JSON** link in Demo controls (or point at the Gemini status pill) | "**Fail-safe, never fail-silent**: if Gemini is down, the queue keeps running on local NLP + deterministic templates under a DEGRADED MODE banner. Ranking never needed the LLM." |
 | 10 | 2:45–3:00 | **Shift brief** → then reset | "A grounded shift brief from structured counts — guardrail-checked, falls back to the template if Gemini invents a number. Reset wipes synthetic data and starts a fresh audit chain." |
 
 ## Optional B-roll / cutaways (if time)
 
 - README honest-results table: 3.4 % under-triage vs 30.8 % NEWS2 baseline, and the
   deliberate 42.6 % over-triage trade-off.
-- Terminal: `python -m pytest -q` → **130 passed**; `python -m scripts.run_evals` → **52/52**.
+- Terminal: `python -m pytest -q` → **128 passed**; `python -m scripts.run_evals` → **52/52**.
 - `docs/ARCHITECTURE.md` ASCII diagram for 2 seconds while narrating "one FastAPI process,
   LangGraph pipeline, ML + rules rank, Gemini only structures text."
 

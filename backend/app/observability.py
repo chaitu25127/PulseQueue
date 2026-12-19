@@ -49,7 +49,7 @@ class HealthTracker:
             self.gemini_success_count += 1
 
     def gemini_restore(self) -> None:
-        """Clear the demo force-outage state; the next live call decides availability."""
+        """Mark Gemini usable again so the next live call decides availability."""
         with self._lock:
             if self.gemini_enabled:
                 self.gemini_state = "ok"

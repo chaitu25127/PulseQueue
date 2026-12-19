@@ -35,7 +35,7 @@ deterministic templates and shows a DEGRADED MODE banner.
 - **.env.example** — Template for local settings/secrets (Gemini key/model/timeout, DB path, embedding backend, demo flags, optional Langfuse keys). Copy to `.env`; `.env` stays git-ignored.
 - **.gitignore** — Keeps secrets and runtime state (`.env`, caches, `logs/`, SQLite files) out of git.
 - **.dockerignore** — Keeps git metadata, secrets, caches, tests, training code, docs and generated reports out of the Docker build context.
-- **.github/workflows/ci.yml** — GitHub Actions CI: runs frontend JS syntax check, the 130 pytest tests, the offline AI evals with gate verification, and builds + smoke-tests the Docker image (health, queue, audit verify, impossible-intake rejection).
+- **.github/workflows/ci.yml** — GitHub Actions CI: runs frontend JS syntax check, the 128 pytest tests, the offline AI evals with gate verification, and builds + smoke-tests the Docker image (health, queue, audit verify, impossible-intake rejection).
 
 ---
 
@@ -71,7 +71,7 @@ deterministic templates and shows a DEGRADED MODE banner.
 
 ### Service layer (the brain)
 
-- **backend/app/service.py** — *Does this:* `PulseQueueService`: wires DB, WebSocket manager, HealthTracker, Gemini client, tracer, pipeline and simulator; loads the urgency model and retriever (fail-safe fallbacks); seeds demo data; per-patient locking; validation before storage; the scoring flow (runs the pipeline, publishes one score, broadcasts updates); intake/readings/override/clear/brief/outage toggle/reset; patient detail and audit access. Snapshot and brief formatting are delegated to `snapshots.py` and `briefing.py`.
+- **backend/app/service.py** — *Does this:* `PulseQueueService`: wires DB, WebSocket manager, HealthTracker, Gemini client, tracer, pipeline and simulator; loads the urgency model and retriever (fail-safe fallbacks); seeds demo data; per-patient locking; validation before storage; the scoring flow (runs the pipeline, publishes one score, broadcasts updates); intake/readings/override/clear/brief/reset; patient detail and audit access. Snapshot and brief formatting are delegated to `snapshots.py` and `briefing.py`.
   Mainly for: business rules, safety boundaries and event publication.
 - **backend/app/snapshots.py** — *Does this:* read-side projection helpers: `build_queue_item()` turns a patient row + latest score + latest override into one queue card (priority, reason/provenance, clinical context, model signals, alert provenance), and `build_snapshot(service)` assembles the ordered queue, counts, mode and metadata sent over REST/WebSocket.
   Mainly for: a single, consistent view of board state.
@@ -92,8 +92,8 @@ deterministic templates and shows a DEGRADED MODE banner.
   Mainly for: inspecting the tamper-evident audit trail.
 - **backend/app/routes/simulate.py** — *Does this:* surge, deteriorate, reset, surge state and shift brief endpoints: `POST /api/simulate/surge`, `POST /api/simulate/deteriorate`, `POST /api/simulate/reset` (demo only), `GET /api/simulate/surge`, `POST /api/brief`.
   Mainly for: driving the surge simulator, deterioration injection, demo reset and shift brief.
-- **backend/app/routes/system.py** — *Does this:* `GET /healthz`, `GET /api/health` (DB counts, model status, retriever, mode, surge, seeding, pipeline node list), `POST /api/system/gemini-outage` (force Gemini down/up for the demo), `GET /api/traces`.
-  Mainly for: operational/health endpoints and the outage demo toggle.
+- **backend/app/routes/system.py** — *Does this:* `GET /healthz`, `GET /api/health` (DB counts, model status, retriever, mode, surge, seeding, pipeline node list) and `GET /api/traces`.
+  Mainly for: operational/health and trace-tail endpoints.
 
 ---
 
@@ -156,7 +156,7 @@ Graph: `validate_intake → structure_complaint → build_features → score_ris
   Mainly for: pipeline wiring.
 - **backend/app/pipeline/state.py** — *Does this:* `PipelineState` TypedDict, `merge_flags()` helper and `build_initial_state()` which pre-populates all keys so checkpointer threads never leak stale values.
   Mainly for: pipeline state plumbing.
-- **backend/app/pipeline/context.py** — *Does this:* `AppContext` dataclass holding runtime services (settings, db, predictor, retriever, gemini, tracker, tracer) plus `llm_allowed()` policy (live mode, Gemini available, demo outage toggle off).
+- **backend/app/pipeline/context.py** — *Does this:* `AppContext` dataclass holding runtime services (settings, db, predictor, retriever, gemini, tracker, tracer) plus `llm_allowed()` policy (live mode and Gemini available).
   Mainly for: giving pipeline nodes access to the runtime.
 - **backend/app/pipeline/nodes/validate.py** — *Does this:* node 1: builds intake data from patient/reading, calls `clinical.rules.validate_intake`; on failure sets `halt=True` (→ END, 422, nothing stored).
   Mainly for: reject impossible vitals before anything is stored.
@@ -203,22 +203,22 @@ Graph: `validate_intake → structure_complaint → build_features → score_ris
 
 ---
 
-## tests (130 tests)
+## tests (128 tests)
 
 - **tests/conftest.py** — *Does this:* shared pytest fixtures: offline isolated Settings (Gemini disabled, TF-IDF retrieval, temp DB/traces) and session-scoped `api_app` / `fake_app` built with TestClient.
   Mainly for: consistent test setup.
 - **tests/test_clinical_rules.py** — unit tests for intake validation, NEWS2, qSOFA, critical vitals, trend/deterioration, safety floors (only raise priority), queue sort key.
-- **tests/test_api_service.py** — end-to-end API/WebSocket tests: health, partial intake acceptance with missing-core floor, impossible intakes rejected (nothing stored), re-scoring with "what changed" alerts, overrides (reason ≥ 3 chars, pin, clear, conflicts), lookup errors, audit log + chain verify, brief fallback, trace tail endpoint, Gemini outage toggle, surge simulator (40 patients, follow-ups, no LLM calls), deterioration injector, demo reset.
+- **tests/test_api_service.py** — end-to-end API/WebSocket tests: health, partial intake acceptance with missing-core floor, impossible intakes rejected (nothing stored), re-scoring with "what changed" alerts, overrides (reason ≥ 3 chars, pin, clear, conflicts), lookup errors, audit log + chain verify, brief fallback, trace tail endpoint, surge simulator (40 patients, follow-ups, no LLM calls), deterioration injector, demo reset.
 - **tests/test_ai_layers.py** — tests for local complaint NLP (categories, red flags, negation), guardrails (injection echo, diagnosis claims, grounded numbers/ids, non-English script), prompt sanitization, templates (single-line, bounded, plain English), hybrid retriever, HealthTracker degraded mode, Gemini client retry policy, and the offline eval suite gates.
 - **tests/test_ml_metrics.py** — regression gates over shipped artifacts: version agreement, predictor shape, honest calibration (sigmoid calibration was rejected because it did not lower ECE), policy selection targets, test-split safety gates (system under-triage ≤5%, severe ≤0.5%, floors raise 10–35%), missing-data stress, NLP metrics honesty, predictor outputs, cost-sensitive decision rule invariants.
 - **tests/test_overrides_audit.py** — Database layer tests: SHA-256 audit chain from genesis, tamper detection (edited/deleted row), append-only triggers blocking updates/deletes, override history (append-only, active override, clear action), audit filters/pagination, reset_demo starting a new chain.
-- **tests/test_pipeline.py** — LangGraph pipeline tests with a fake Gemini: live extraction + grounded explanation accepted; unsafe explanation rejected → template fallback; injected extraction summary rejected → local NLP fallback; intake timeout skips explanation and next intake re-probes; template_only mode never calls Gemini; force_down blocks LLM even when available; shift brief grounded vs ungrounded (invented number, diagnosis) with fallback.
+- **tests/test_pipeline.py** — LangGraph pipeline tests with a fake Gemini: live extraction + grounded explanation accepted; unsafe explanation rejected → template fallback; injected extraction summary rejected → local NLP fallback; intake timeout skips explanation and next intake re-probes; template_only mode never calls Gemini; shift brief grounded vs ungrounded (invented number, diagnosis) with fallback.
 
 ---
 
 ## frontend (static board, no build)
 
-- **frontend/index.html** — *Does this:* static board shell: top bar (brand, RESEARCH PROTOTYPE pill, WebSocket status pill, Gemini status pill, audit button), degraded/alert banners, disclaimer bar, stats strip, queue panel (intake form, refresh, queue list, seeding note), side panel (surge simulator card, shift brief card, change alerts card, demo controls: inject deterioration, Gemini outage toggle, reset) and overlays/drawers for intake, patient detail and audit.
+- **frontend/index.html** — *Does this:* static board shell: top bar (brand, RESEARCH PROTOTYPE pill, WebSocket status pill, Gemini status pill, audit button), degraded/alert banners, disclaimer bar, stats strip, queue panel (intake form, refresh, queue list, seeding note), side panel (surge simulator card, shift brief card, change alerts card, demo controls: inject deterioration, reset) and overlays/drawers for intake, patient detail and audit.
   Mainly for: the visible board.
 - **frontend/app.js** — *Does this:* vanilla JS, no build step; all text inserted via `textContent`/DOM nodes (XSS-safe). Helpers (DOM builder, formatting: times, percentages, labels for priorities/languages/reason sources/floor rule names/degraded reasons). Wiring: WebSocket snapshot/ping/refresh, queue rendering (urgency → pin → expected → arrival ordering), filterable stats, intake form, surge progress, brief, alerts feed, patient detail, audit drawer and demo controls.
   Mainly for: rendering the API + WebSocket data in the browser.

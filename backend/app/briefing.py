@@ -76,7 +76,7 @@ async def build_brief(service: "PulseQueueService") -> dict[str, Any]:
         "generated_at": now_iso(), "latency_ms": None, "guardrail": {"checked": True, "passed": True, "violations": []},
         "degraded_reasons": [], "degraded": False,
     }
-    gemini_down = bool(service.tracker.mode()["gemini"]["state"] == "unavailable" or service.rt.llm_force_down)
+    gemini_down = service.tracker.mode()["gemini"]["state"] == "unavailable"
     if not service.rt.llm_allowed("live"):
         base.update(summary=template, source="template_local", degraded=gemini_down,
                     degraded_reasons=["gemini_unavailable"] if gemini_down else [])

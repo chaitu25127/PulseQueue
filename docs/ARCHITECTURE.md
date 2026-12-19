@@ -28,7 +28,7 @@ Process layout (`backend/app/`):
 | Module | Responsibility |
 | --- | --- |
 | `main.py` | `create_app()`, lifespan, error handlers → uniform `{"detail": {code, message, errors}}`, WS endpoint, static mount |
-| `service.py` | The orchestrator: single entry point to scoring (`_execute`), snapshot/item shapes, override + clear, brief, outage toggle, reset, seeding |
+| `service.py` | The orchestrator: single entry point to scoring (`_execute`), snapshot/brief delegation, override + clear, reset, seeding |
 | `pipeline/` | LangGraph `StateGraph` (8 nodes, `InMemorySaver`, `thread_id = patient_id`) |
 | `clinical/` | `thresholds.py` (NEWS2/qSOFA bands, red-flag lexicon, trend thresholds), `rules.py` (safety floors, `RULES_VERSION`), `urgency.py` (queue sort key, labels) |
 | `ml/` | `predictor.py` (artifact loader + decision rule), `features.py` (55-feature builder), artifacts in `ml/artifacts/` |
@@ -112,7 +112,7 @@ prove tampering is *detected* (edited row, deleted row → `entry_hash_mismatch`
 `prev_hash_mismatch`).
 
 Event types: `service_started`, `patient_arrived`, `reading_recorded`, `score_published`,
-`staff_override`, `override_cleared`, `system_mode_changed`, `demo_reset`.
+`staff_override`, `override_cleared`, `demo_reset`.
 
 ## 4. Live updates (WebSocket)
 
@@ -122,7 +122,6 @@ Event types: `service_started`, `patient_arrived`, `reading_recorded`, `score_pu
 | `score_published` | every accepted intake/reading/surge score | `item, cause, queue, counts, queue_version` |
 | `deterioration_alert` | only warning/critical alerts | `alert` (type, severity, from/to, `change_summary`) |
 | `override_recorded` | override or clear | `item, override, queue, counts` |
-| `mode_changed` | degraded-mode toggle | `mode, llm_force_down, queue_version` |
 | `surge_update` | simulator progress | `surge` status/arrived/scored/follow-ups |
 | `pong` | reply to client `ping` | `server_time` |
 
@@ -138,7 +137,6 @@ finish after boot without a broadcast).
 | --- | --- | --- |
 | No/invalid API key, `GEMINI_DISABLED=true` | Gemini never called; local NLP + templates | DEGRADED MODE banner, `gemini_unavailable` |
 | Live call times out / 5xx (one retry on fast 429/5xx, never 504) | same fallback for that patient; next intake re-probes | banner + `reason_source=template_fallback` |
-| Demo outage toggle (`POST /api/system/gemini-outage`) | forces the failure path deliberately, audited | `mode_changed` broadcast |
 | Guardrail rejects Gemini output | deterministic template reason used | `template_guardrail_fallback`, quality flag |
 | `template_only` (bulk surge) | LLM never attempted — by design, not degraded | `template_only_simulated`, no banner |
 | Model artifact missing | deterministic rule scorer, flagged | health `model.error` non-null |

@@ -1,18 +1,13 @@
-"""Health, mode toggle and trace-tail endpoints."""
+"""Health and trace-tail endpoints."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Query, Request
-from pydantic import BaseModel
 
 from ..config import APP_NAME, APP_VERSION
 from ..db import now_iso
 from ..pipeline.graph import PIPELINE_NODES
 
 router = APIRouter(tags=["system"])
-
-
-class GeminiOutageIn(BaseModel):
-    down: bool
 
 
 @router.get("/healthz")
@@ -37,19 +32,11 @@ async def health(request: Request) -> dict:
         },
         "retriever": service.retriever.stats() if service.retriever else {"error": service.retriever_error},
         "mode": service.tracker.mode(),
-        "llm_force_down": bool(service.rt.llm_force_down),
         "surge": service.simulator.state(),
         "seeding": service.seeding(),
         "demo_mode": bool(service.settings.demo_mode),
         "pipeline": {"engine": "LangGraph StateGraph", "nodes": PIPELINE_NODES},
     }
-
-
-@router.post("/api/system/gemini-outage")
-async def gemini_outage(request: Request, payload: GeminiOutageIn) -> dict:
-    """Demo toggle: force Gemini down (or restore) to show the fail-safe degraded mode."""
-    service = request.app.state.service
-    return await service.set_gemini_outage(payload.down)
 
 
 @router.get("/api/traces")

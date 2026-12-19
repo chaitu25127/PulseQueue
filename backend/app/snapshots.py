@@ -148,7 +148,6 @@ def build_snapshot(service: "PulseQueueService") -> dict[str, Any]:
         "floors_raised": sum(1 for it in items if (it.get("floors") or {}).get("raised")),
     }
     mode = service.tracker.mode()
-    mode["llm_force_down"] = bool(service.rt.llm_force_down)
     mode["retrieval"] = (
         {"backend": service.retriever.backend, "degraded": service.retriever.degraded,
          "dense_error": service.retriever.dense_error}

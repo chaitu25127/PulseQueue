@@ -124,7 +124,6 @@
 
   const DEGRADED_LABEL = {
     gemini_unavailable: "Gemini unavailable — local fallback used",
-    demo_outage: "Simulated Gemini outage",
     llm_output_rejected_by_guardrail: "LLM draft rejected by guardrail",
     dense_embeddings_fallback: "Dense embeddings unavailable — BM25 + TF-IDF used",
   };
@@ -361,16 +360,6 @@
       }
       return;
     }
-    if (msg.type === "mode_changed") {
-      if (!snap) return;
-      snap.mode = msg.mode || snap.mode;
-      snap.llm_force_down = Boolean(msg.llm_force_down);
-      snap.queue_version = msg.queue_version || snap.queue_version;
-      syncOutageToggle();
-      renderMode();
-      renderStats();
-      return;
-    }
     if (msg.type === "surge_update") {
       if (!snap) return;
       snap.surge = msg.surge || snap.surge;
@@ -399,7 +388,6 @@
 
   // ------------------------------------------------------------------ rendering
   function renderAll() {
-    syncOutageToggle();
     renderMode();
     renderStats();
     renderFilterNote();
@@ -407,13 +395,6 @@
     renderAlerts();
     renderSurge();
     renderSeeding();
-  }
-
-  function syncOutageToggle() {
-    const toggle = $("#toggle-outage");
-    if (!toggle || !state.snapshot) return;
-    const down = Boolean(state.snapshot.llm_force_down || (state.snapshot.mode && state.snapshot.mode.llm_force_down));
-    toggle.checked = down;
   }
 
   function renderMode() {
@@ -439,7 +420,6 @@
       const strongEl = h("strong", { text: "⚠ DEGRADED MODE" });
       const rest = text.replace(/^DEGRADED MODE\s*—\s*/i, "");
       banner.append(strongEl, h("span", { text: `— ${rest}` }));
-      if (snap.llm_force_down) banner.append(h("span", { class: "tag tag-amber", text: "Simulated outage is ON" }));
       banner.classList.remove("hidden");
     } else {
       banner.classList.add("hidden");
@@ -1433,30 +1413,6 @@
     if (state.selectedPatientId === item.patient_id) loadPatientDetail(item.patient_id, { silent: true });
   }
 
-  async function toggleOutage(down) {
-    const toggle = $("#toggle-outage");
-    if (toggle) toggle.disabled = true;
-    const res = await api("POST", "/api/system/gemini-outage", { down: Boolean(down) });
-    if (toggle) toggle.disabled = false;
-    if (!res.ok) {
-      if (toggle) toggle.checked = !down;
-      showToast("Could not change outage mode", res.data.message || "", "error");
-      return;
-    }
-    if (state.snapshot) {
-      state.snapshot.mode = res.data.mode;
-      state.snapshot.llm_force_down = Boolean(res.data.llm_force_down);
-    }
-    syncOutageToggle();
-    renderMode();
-    renderStats();
-    showToast(
-      down ? "Simulated Gemini outage ON" : "Simulated Gemini outage OFF",
-      down ? "Next live intake uses the local NLP fallback and deterministic templates; the DEGRADED MODE banner is shown and flagged in the score + audit log." : "Live Gemini calls are enabled again for the next intake.",
-      down ? "warn" : "success", 5200,
-    );
-  }
-
   async function resetDemo() {
     const ok = window.confirm("Reset demo data?\n\nThis wipes all synthetic patients, scores, overrides, alerts and the audit chain, then reseeds the 8 demo patients. Only available while DEMO_MODE=true.");
     if (!ok) return;
@@ -1634,7 +1590,6 @@
     $("#btn-brief").addEventListener("click", generateBrief);
     $("#btn-deteriorate").addEventListener("click", () => deteriorate(null));
     $("#btn-reset").addEventListener("click", resetDemo);
-    $("#toggle-outage").addEventListener("change", (ev) => toggleOutage(ev.target.checked));
 
     // audit modal
     $("#audit-verify-btn").addEventListener("click", verifyAudit);
