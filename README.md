@@ -254,7 +254,7 @@ ml_training/          Synthetic cohort generator + retraining scripts
 scripts/              run_evals, smoke_gemini, make_demo_cohort, deploy_hf
 tests/                128 tests (pytest)
 reports/              metrics.json, eval_report.json, complaint_nlp_metrics.json
-docs/                 ARCHITECTURE.md, SAFETY_CASE.md, DEMO_SCRIPT.md
+docs/                 ARCHITECTURE.md, SAFETY_CASE.md
 ```
 
 ## Documentation
@@ -262,7 +262,6 @@ docs/                 ARCHITECTURE.md, SAFETY_CASE.md, DEMO_SCRIPT.md
 - [`PROJECT_EXPLANATION.md`](PROJECT_EXPLANATION.md) — plain-language, file-by-file walkthrough
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — data model, pipeline, WS events, degraded mode
 - [`docs/SAFETY_CASE.md`](docs/SAFETY_CASE.md) — hazards → controls → tests mapping
-- [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) — 2–3 minute video shot list
 
 ## Security & data notes
 

@@ -43,7 +43,6 @@ deterministic templates and shows a DEGRADED MODE banner.
 
 - **docs/ARCHITECTURE.md** — System shape, request/data flow, LangGraph pipeline stages, SQLite data model, WebSocket events, degraded-mode matrix and versioning table.
 - **docs/SAFETY_CASE.md** — Safety case: hazards (H1–H12) mapped to controls and the tests that verify them, the defense-in-depth ranking chain, and explicit non-claims.
-- **docs/DEMO_SCRIPT.md** — Two-to-three minute demo video shot list (10 beats) with narration cues, optional B-roll and recording tips.
 
 ---
 
