@@ -187,7 +187,7 @@ button { cursor: pointer; }
    ========================================================================== */
 .stats {
   max-width: 1520px; margin: 18px auto 0; padding: 0 24px;
-  display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 9px;
+  display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 9px;
 }
 .stat {
   position: relative; text-align: left;

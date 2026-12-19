@@ -86,6 +86,20 @@
     return short ? `${p.short} ${p.label}` : p.label;
   };
 
+  // Queue filters — each stat card is a predicate over a queue item.
+  const QUEUE_FILTERS = {
+    all: { label: "all patients", note: "all patients", test: () => true },
+    1: { label: "P1 Immediate", note: "P1 Immediate only", test: (it) => Number(it.effective_urgency) === 1 },
+    2: { label: "P2 Emergent", note: "P2 Emergent only", test: (it) => Number(it.effective_urgency) === 2 },
+    3: { label: "P3 Urgent", note: "P3 Urgent only", test: (it) => Number(it.effective_urgency) === 3 },
+    4: { label: "P4 Standard", note: "P4 Standard only", test: (it) => Number(it.effective_urgency) === 4 },
+    5: { label: "P5 Low", note: "P5 Low priority only", test: (it) => Number(it.effective_urgency) === 5 },
+    override: { label: "staff overrides", note: "active staff overrides only", test: (it) => Boolean(it.override_active) },
+    deteriorating: { label: "worsening trend", note: "patients with a worsening trend only", test: (it) => Boolean(it.deteriorating) },
+    missing_core: { label: "missing core vitals", note: "patients missing core vitals only", test: (it) => Number(it.missing_core_count) > 0 },
+  };
+  const queueFilter = (f) => QUEUE_FILTERS[f] || QUEUE_FILTERS.all;
+
   const LANG_LABEL = { en: "English", auto: "Auto" };
   const LANG_SHORT = { en: "EN", auto: "AUTO" };
 
@@ -459,22 +473,18 @@
       const active = String(state.filter) === String(value);
       return h("button", {
         type: "button", class: `stat ${cls}`, "aria-pressed": active ? "true" : "false",
-        title: value === "all" ? "Show all patients" : `Show only ${label}`,
+        title: value === "all" ? "Show all patients" : `Show only ${queueFilter(value).label}`,
         onClick: () => { state.filter = value; renderStats(); renderFilterNote(); renderQueue(); },
       }, h("span", { class: "stat-label", text: label }), h("span", { class: "stat-value", text: valueText }), h("span", { class: "stat-sub", text: sub }));
     };
-    const staticCard = (cls, label, valueText, sub, title) =>
-      h("div", { class: `stat static ${cls}`, title: title || "" },
-        h("span", { class: "stat-label", text: label }), h("span", { class: "stat-value", text: valueText }), h("span", { class: "stat-sub", text: sub }));
 
     nodes.push(filterCard("all", "total", "In queue", String(c.total ?? 0), "all patients"));
     for (const k of [1, 2, 3, 4, 5]) {
-      nodes.push(filterCard(k, `stat-p ${pClass(k)}`, `P${k} ${STAT_SHORT[k]}`, String(by[String(k)] ?? 0), k === 1 ? "treat first" : "effective priority"));
+      nodes.push(filterCard(String(k), `stat-p ${pClass(k)}`, `P${k} ${STAT_SHORT[k]}`, String(by[String(k)] ?? 0), k === 1 ? "treat first" : "effective priority"));
     }
-    nodes.push(staticCard("slim pinned", "Staff override", String(c.override_active ?? 0), "active overrides", "Patients whose effective priority is set by staff override"));
-    nodes.push(staticCard("slim", "Worsening trend", String(c.deteriorating ?? 0), "need re-check", "Patients flagged with a worsening trend on their latest re-score"));
-    nodes.push(staticCard("slim", "Missing core", String(c.missing_core_any ?? 0), "partial vitals", "Patients missing at least one of the 5 core vitals (HR, RR, SpO₂, SBP, consciousness)"));
-    nodes.push(staticCard("slim deg", "Degraded scores", String(c.degraded ?? 0), "fallback used", "Latest scores that used a fallback (Gemini unavailable or guardrail rejected the draft)"));
+    nodes.push(filterCard("override", "slim pinned", "Staff override", String(c.override_active ?? 0), "active overrides"));
+    nodes.push(filterCard("deteriorating", "slim", "Deteriorating", String(c.deteriorating ?? 0), "need re-check"));
+    nodes.push(filterCard("missing_core", "slim", "Missing core", String(c.missing_core_any ?? 0), "partial vitals"));
     root.replaceChildren(...nodes);
   }
 
@@ -483,11 +493,12 @@
     if (!note) return;
     const snap = state.snapshot;
     if (!snap || state.filter === "all") { note.classList.add("hidden"); clear(note); return; }
+    const f = queueFilter(state.filter);
     const total = (snap.queue || []).length;
-    const shown = (snap.queue || []).filter((it) => String(it.effective_urgency) === String(state.filter)).length;
+    const shown = (snap.queue || []).filter(f.test).length;
     clear(note);
     note.append(
-      h("span", { text: `Filter: showing P${state.filter} ${pLabel(state.filter)} only — ${shown} of ${total} patients.` }),
+      h("span", { text: `Filter: showing ${f.note} — ${shown} of ${total} patients.` }),
       h("button", { type: "button", class: "btn btn-sm", text: "Clear filter", onClick: () => { state.filter = "all"; renderStats(); renderFilterNote(); renderQueue(); } }),
     );
     note.classList.remove("hidden");
@@ -619,12 +630,14 @@
     const empty = $("#queue-empty");
     if (!snap || !list) return;
     const all = snap.queue || [];
-    const items = state.filter === "all" ? all : all.filter((it) => String(it.effective_urgency) === String(state.filter));
+    const filter = queueFilter(state.filter);
+    const items = all.filter(filter.test);
     if (empty) empty.classList.toggle("hidden", all.length > 0);
     if (all.length > 0 && items.length === 0) {
+      const isPriority = ["1", "2", "3", "4", "5"].includes(String(state.filter));
       list.replaceChildren(h("div", { class: "empty-state" },
-        h("h3", { text: `No P${state.filter} patients right now` }),
-        h("p", { class: "muted", text: "The priority mix has changed since this filter was applied." }),
+        h("h3", { text: isPriority ? `No P${state.filter} ${pLabel(state.filter)} patients right now` : "No patients match this filter right now" }),
+        h("p", { class: "muted", text: "The queue has changed since this filter was applied." }),
         h("button", { type: "button", class: "btn btn-primary", text: "Show all patients", onClick: () => { state.filter = "all"; renderStats(); renderFilterNote(); renderQueue(); } }),
       ));
       return;
@@ -1124,6 +1137,40 @@
     return out;
   }
 
+  // Client-side mirror of the backend plausibility ranges: intake is blocked
+  // before any request is sent when a measurement cannot be real.
+  const VITAL_RANGES = {
+    hr: { lo: 20, hi: 300, unit: "bpm" },
+    rr: { lo: 4, hi: 70, unit: "/min" },
+    spo2: { lo: 50, hi: 100, unit: "%" },
+    sbp: { lo: 40, hi: 300, unit: "mmHg" },
+    dbp: { lo: 20, hi: 200, unit: "mmHg" },
+    temp_c: { lo: 30, hi: 45, unit: "°C" },
+  };
+
+  function validateVitalRanges(vitals) {
+    const errors = [];
+    for (const [key, r] of Object.entries(VITAL_RANGES)) {
+      const v = vitals[key];
+      if (v === undefined || v === null) continue;
+      if (typeof v !== "number" || !Number.isFinite(v)) {
+        errors.push({ field: `vitals.${key}`, message: `${prettyField(`vitals.${key}`)} must be a number.` });
+        continue;
+      }
+      if (v < r.lo || v > r.hi) {
+        errors.push({
+          field: `vitals.${key}`,
+          message: `${prettyField(`vitals.${key}`)} ${v} ${r.unit} is outside the plausible range (${r.lo}–${r.hi} ${r.unit}). Check the reading and re-enter.`,
+        });
+      }
+    }
+    const { sbp, dbp } = vitals;
+    if (typeof sbp === "number" && typeof dbp === "number" && dbp >= sbp) {
+      errors.push({ field: "vitals.dbp", message: "Diastolic BP must be lower than systolic BP." });
+    }
+    return errors;
+  }
+
   // -------- intake modal --------------------------------------------------------
   const EXAMPLES = {
     chest: {
@@ -1191,6 +1238,14 @@
       history: $$('input[name="history"]:checked', form).map((cb) => cb.value),
       vitals: readVitals(form),
     };
+    const vitalErrors = validateVitalRanges(payload.vitals);
+    if (vitalErrors.length) {
+      showFormErrors(form, errBox, {
+        message: "Invalid measurements — one or more vitals are outside the plausible range. Nothing was submitted.",
+        errors: vitalErrors,
+      });
+      return;
+    }
     const btn = $("#intake-submit");
     setBtnBusy(btn, true, "Triaging…");
     const res = await api("POST", "/api/patients", payload);
