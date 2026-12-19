@@ -1640,6 +1640,9 @@
     connectWS();
     // keep "x min wait" chips reasonably fresh without hammering the server
     setInterval(() => { if (state.snapshot) renderQueue(); }, 60000);
+    // Keep the free Render instance warm while this board stays open: Render spins
+    // down a free web service after 15 min without inbound HTTP traffic.
+    setInterval(() => { fetch("/healthz", { cache: "no-store" }).catch(() => {}); }, 5 * 60 * 1000);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
