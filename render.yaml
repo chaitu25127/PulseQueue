@@ -1,0 +1,23 @@
+# Render Blueprint — one-click live demo for PulseQueue (free plan).
+# Dashboard: https://render.com/deploy?repo=https://github.com/chaitu25127/PulseQueue
+# Render sets $PORT; the Dockerfile already binds 0.0.0.0:${PORT:-7860}.
+services:
+  - type: web
+    name: pulsequeue
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      # Set in the Render dashboard during blueprint setup. Left empty, the app
+      # still runs fully in visible DEGRADED MODE (local NLP + deterministic templates).
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DEMO_MODE
+        value: "true"
+      - key: SEED_ON_START
+        value: "true"
+      - key: EMBEDDING_BACKEND
+        value: tfidf

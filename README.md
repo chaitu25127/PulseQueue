@@ -1,10 +1,15 @@
 # PulseQueue — AI Triage Co-Pilot
 
 [![CI](https://github.com/chaitu25127/PulseQueue/actions/workflows/ci.yml/badge.svg)](https://github.com/chaitu25127/PulseQueue/actions/workflows/ci.yml)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/chaitu25127/PulseQueue)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-3776ab)
 ![Synthetic data only](https://img.shields.io/badge/data-synthetic%20only-3ddc97)
 
 **EPOCH ZERO Hackathon · Problem Statement 2.4: "Forty Patients, One Hour"**
+
+> **Live demo:** one-click deploy with the [Render Blueprint](https://render.com/deploy?repo=https://github.com/chaitu25127/PulseQueue)
+> (`render.yaml`, Docker, free plan). Add `GEMINI_API_KEY` during setup, or leave it blank and
+> the demo still runs fully in visible DEGRADED MODE on local NLP + deterministic templates.
 
 A casualty-desk queue that accepts **partial intake**, rejects **impossible vitals**, ranks the
 room by urgency **with a one-line reason**, **re-scores on new readings** with an explicit
@@ -183,9 +188,26 @@ docker run --rm -p 7860:7860 -e GEMINI_API_KEY=... -e SEED_ON_START=true pulsequ
 ```
 
 The image uses the core `requirements.txt` (TF-IDF hybrid retrieval, no torch), so it stays
-small and boots in seconds. On **Hugging Face Spaces**: create a *Docker* Space, push this
-repo, set `GEMINI_API_KEY` in the Space's secrets — HF injects `PORT`, which the container
-already honours (`--port ${PORT:-7860}`).
+small and boots in seconds.
+
+**Render (free plan, blueprint included):** open the
+[Render Blueprint](https://render.com/deploy?repo=https://github.com/chaitu25127/PulseQueue),
+sign in with GitHub, keep the free instance, paste `GEMINI_API_KEY` when prompted (optional)
+and deploy. `render.yaml` sets `DEMO_MODE=true`, `SEED_ON_START=true`, health check `/healthz`
+and lets Render inject `PORT`, which the container already honours (`--port ${PORT:-7860}`).
+Free instances sleep after 15 minutes idle, so the first request can take ~30–60 s to wake;
+the SQLite demo DB is ephemeral and re-seeds the 8 synthetic patients on boot.
+
+**Hugging Face Spaces (Docker):** create a *Docker* Space, push this repo, set
+`GEMINI_API_KEY` in the Space's secrets. Note: HF now requires a **PRO subscription** to host
+Docker Spaces on `cpu-basic` (static Spaces stay free), so the script below only works on a
+PRO account. It stages just git-tracked files, prepends the Space metadata to the uploaded
+README, sets the secret, waits for `RUNNING` and smoke-tests the live URL:
+
+```powershell
+hf auth login                          # once, with a write token
+python scripts/deploy_hf.py            # → https://<your-username>-pulsequeue.hf.space
+```
 
 ## Environment variables (`.env`)
 

@@ -40,9 +40,16 @@ docker build -t pulsequeue .
 docker run --rm -p 7860:7860 -e GEMINI_API_KEY=<new key> -e SEED_ON_START=true pulsequeue
 ```
 
+- [ ] **Render (recommended, free plan):** open
+      https://render.com/deploy?repo=https://github.com/chaitu25127/PulseQueue → sign in with
+      GitHub → paste `GEMINI_API_KEY` (optional; blank = DEGRADED MODE demo) → Deploy.
+      `render.yaml` already sets the Docker runtime, `/healthz` check, `DEMO_MODE=true`.
+      First request after 15 min idle takes ~30–60 s to wake; DB is ephemeral and re-seeds.
 - [ ] Or Hugging Face Spaces → new **Docker** Space → push this repo → add `GEMINI_API_KEY`
-      under Secrets (HF injects `PORT`, the container honours it).
-- [ ] Verify live URL: board loads, intake works, surge runs, audit verifies.
+      under Secrets. **Requires HF PRO** for Docker Spaces on cpu-basic; `python
+      scripts/deploy_hf.py` does the whole flow when you have PRO.
+- [ ] Verify live URL: board loads, intake works, surge runs, audit verifies
+      (`/healthz`, `/api/health`, `/api/queue`, `/api/audit/verify`).
 
 ## 4. Demo video (2–3 min)
 
