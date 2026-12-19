@@ -37,7 +37,7 @@ jobs:
           cache-dependency-path: requirements.txt
 
       - name: Set up Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: "22"
 
@@ -64,14 +64,16 @@ jobs:
           r = json.load(open("reports/eval_report.json", encoding="utf-8"))
           print(f"passed {r['total_passed']}/{r['n_cases']}  gates_ok={r['all_gates_passed']}")
           for name, g in r["gates"].items():
-              print(f"  {name}: value={g['value']} gate={g['gate']} pass={g['passed']}")
+              print(f"  {name}: value={g['value']} gate={g['gate']} ok={g.get('ok', g.get('passed'))}")
+              if not g.get("ok", g.get("passed")):
+                  sys.exit(1)
           if not r["all_gates_passed"] or r["total_passed"] != r["n_cases"]:
               sys.exit(1)
           PY
 
       - name: Upload eval report
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: eval-report
           path: reports/eval_report.json
@@ -100,12 +102,12 @@ jobs:
       - name: Wait for health and smoke-test the running app
         run: |
           for i in $(seq 1 60); do
-            if curl -fsS http://localhost:7860/api/healthz >/dev/null 2>&1; then
+            if curl -fsS http://localhost:7860/healthz >/dev/null 2>&1; then
               echo "healthy after ${i}s"; break
             fi
             sleep 1
           done
-          curl -fsS http://localhost:7860/api/healthz
+          curl -fsS http://localhost:7860/healthz
           echo
           curl -fsS http://localhost:7860/api/health | python -m json.tool | head -40
           curl -fsS -o /dev/null -w "GET /              -> %{http_code}\n" http://localhost:7860/
